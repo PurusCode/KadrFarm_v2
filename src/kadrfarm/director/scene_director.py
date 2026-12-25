@@ -345,6 +345,43 @@ def _coerce_shot(shot, index: int) -> dict:
                 except (TypeError, ValueError):
                     pass
                 break
+        # P1f: panel_frame — контейнер. Label/subtitle рендерятся в верхней полосе
+        # (padding-top 14 + текст 28+18+margin). Дети (list_row, chat_bubble, ...)
+        # не должны попадать в эту полосу, иначе label перекрывает содержимое.
+        panel_frames = [
+            o for o in comp["objects"]
+            if isinstance(o, dict)
+            and o.get("shape_type") == "ui"
+            and o.get("ui_kind") == "panel_frame"
+        ]
+        for pf in panel_frames:
+            try:
+                px = float(pf.get("x", 0) or 0)
+                py = float(pf.get("y", 0) or 0)
+                pw = float(pf.get("width", 0) or 0)
+                ph = float(pf.get("height", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            # label zone: 14 (padding) + 28 (label font) + 10 (margin) + 18 (subtitle) + 16 = ~90
+            # если subtitle нет — только label: 14 + 28 + 16 = ~60
+            label_zone = 90 if pf.get("subtitle") else 60
+            for o in comp["objects"]:
+                if o is pf or not isinstance(o, dict):
+                    continue
+                try:
+                    ox = float(o.get("x", 0) or 0)
+                    oy = float(o.get("y", 0) or 0)
+                    ow = float(o.get("width", 0) or 0)
+                    oh = float(o.get("height", 0) or 0)
+                except (TypeError, ValueError):
+                    continue
+                # центр объекта внутри panel_frame?
+                cx, cy = ox + ow / 2, oy + oh / 2
+                if not (px <= cx <= px + pw and py <= cy <= py + ph):
+                    continue
+                # объект залезает в label-зону?
+                if oy < py + label_zone:
+                    o["y"] = round(py + label_zone, 1)            
         # Motif-объекты (сфера-курсор, шар-мотив): это акцент, не центральный объект.
         # Промпт говорит «соблюдать visual_motif», но LLM иногда лепит сферу 300×300
         # в центр поверх ChatGPT/gauge/панелей. Принудительно: ≤140px, без label,

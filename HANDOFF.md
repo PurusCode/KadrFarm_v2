@@ -1,19 +1,20 @@
 # KadrFarm_v2 — Handoff для продолжения разработки
 
-**Дата снимка:** декабрь 2026 (обновлено 22.12.2026 после wtYsma4H_ms)
+**Дата снимка:** 25 декабря 2026
 **Рабочая директория:** `D:\my_projects\KadrFarm_v2`
 **Python:** 3.13.14 (`.venv`)
-**Статус:** MVP-каркас работает end-to-end. 3 ролика приняты. P0 закрыт. **P1a подтверждён** на wtYsma4H_ms (Fix 1–5). P1b отменён. Caption закрыт. P1c/P1d в планах.
+**GitHub:** https://github.com/PurusCode/KadrFarm_v2 (main, 55 tests passed)
+**Статус:** P0 закрыт. P1a/P1e/P1f работают. 4 ролика accepted. P1c/P1d/P2 в планах. Ждём review ChatGPT на 5-сценном ролике.
 
 ---
 
 ## 1. Что такое KadrFarm
 
-Локальная фабрика коротких русскоязычных объясняющих видео (explainer, 60–90 сек, 1920×1080, 25 fps) для RuTube / VK Video / Дзен.
+Локальная фабрика русскоязычных объясняющих видео (explainer, 60–180 сек, 1920×1080, 25 fps) для RuTube / VK Video / Дзен.
 
 **Цель:** автономный цикл — каждый день брать одну популярную тему YouTube, писать по ней **свой** русский сценарий с новым углом, собирать видео (Kokoro Dima + HyperFrames/GSAP + FFmpeg) и останавливаться на human-review. После accept/reject — следующая тема.
 
-**Важно про MWS:** creative calls (pick, script, scene director) идут **только** на MWS primary (`https://gpt.mwsapis.ru/projects/project-alexsapan/openai/v1`, модель `video-farm-gemma-4-31b-test`). Ollama (`qwen2.5:14b-instruct`) — только для технических задач, не для creative. Никакого fallback creative→secondary нет — это принципиально.
+**Важно про MWS:** creative calls (pick, script, scene director, critic) идут **только** на MWS primary (`https://gpt.mwsapis.ru/projects/project-alexsapan/openai/v1`, модель `video-farm-gemma-4-31b-test`). Ollama (`qwen2.5:14b-instruct`) — только для технических задач, не для creative. Никакого fallback creative→secondary нет — это принципиально. **Critic тоже на primary** (через `creative_json`, не `technical_json`).
 
 ---
 
@@ -21,436 +22,541 @@
 
 | Что | Статус |
 |---|---|
-| End-to-end конвейер (`autopilot`) | ✅ работает (5 циклов: iOS 27.3, кабели/феррит, Amazon-облако, WibWrLcy_30, wtYsma4H_ms) |
-| Принятых роликов в БД | 3 (QIq5o1WIHJ4, crMTI7UnSQk, wyPtH_RDynw) + wtYsma4H_ms на review; WibWrLcy_30 → human_rejected |
-| Pending тем | ~14–16 |
-| Pytest | **27 passed** (8 schemas + 11 p0_fixes + 8 p1_archetypes) |
-| P0 (критические баги из ревью ChatGPT) | ✅ закрыт |
-| P1a (Global Visual Plan: visual_motif + archetype + development events) | ✅ **ПОДТВЕРЖДЁН** на wtYsma4H_ms (Fix 1+2: Script Writer prompt + `_ensure_archetype_diversity`) |
-| P1b (retry на dev-events) | ⛔ **ОТМЕНЁН** — dev-events генерятся корректно (2–4 на сцену) |
-| Caption word-by-word | ✅ работает (Fix 4+4b+5: `start_ms=100`, skip show-event, без `backdrop-filter`) |
-| P1c (Layout QA + семантика) / P1d (Director Critic) | ❌ в планах |
-| P2 (музыка, фактчекинг, расширенные тесты) | ❌ потом |
-| Task Scheduler (`schtasks`) | ❌ не настроен |
+| End-to-end конвейер (`autopilot`) | ✅ работает (7 циклов: iOS 27.3, кабели, Amazon, WibWrLcy_30, wtYsma4H_ms, q6PdVeLyAss, gDui2Yjezmo) |
+| Принятых роликов в БД | **4** (QIq5o1WIHJ4, crMTI7UnSQk, wyPtH_RDynw, **gDui2Yjezmo** — Кризис NVIDIA) |
+| Rejected | WibWrLcy_30, wtYsma4H_ms, q6PdVeLyAss, Ul-U9UNQOuY |
+| Pending тем | ~5–8 |
+| Pytest | **55 passed** (8 schemas + 11 p0_fixes + 8 p1_archetypes + 1 hyperframes_js + 9 critic + 8 ui_new + 10 ui_comic) |
+| P0.1–P0.3 (rescale, validation, brand names) | ✅ закрыт |
+| P1a (Director Critic) | ✅ подтверждён (severity-based should_retry, re-critique, координаты в _summarize_object) |
+| P1e (3 новых ui_kind: browser_window, video_editor, desktop_screen) | ✅ 33 ui_kinds |
+| P1f MVP (комикс-стиль: sound_bubble, panel_frame, character, kinetic text) | ✅ работает |
+| P1c (Layout QA) / P1d (multi-anchor speech sync) | ❌ в планах |
+| P2 (музыка, фактчекинг, Task Scheduler) | ❌ потом |
+| GitHub | ✅ https://github.com/PurusCode/KadrFarm_v2 (main, 2 коммита) |
 
-**WibWrLcy_30 (AI-очки Gentle Monster, 58 сек)** — rejected. Причина: P1a не сработал (`motif=''`, все `archetype=FULLSCREEN`), caption только в 2 сценах из 7, лаг ~1.5с. Диагностика привела к Fix 1–5 (см. раздел 5).
+**gDui2Yjezmo (Кризис NVIDIA, 63 сек, 25.8 MB)** — accepted (baseline), но пользователь не доволен стилем — привёл к P1f (комикс-стиль).
 
-**Последний ролик (wtYsma4H_ms, ChatGPT SkyDive, 55 сек, 14 MB)** — pending review. Оценка по contact sheet: **8/10**. Motif заполнен (`светящийся курсор-сфера`), archetypes чередуются (FULLSCREEN→RADIAL→SPLIT→FLOW→FULLSCREEN→RADIAL→SPLIT, финал SPLIT), caption во всех 7 сценах синхронен с речью, движение в каждой сцене (scale/move/show/hide). Мелкие семантические огрехи LLM: gauge value=0.1 («в десятки раз быстрее»), stat_card без числа — в P1c.
+**Ul-U9UNQOuY (iOS 27.3: Siri AI, 15 сек, 2-сценный тест)** — rejected. Найдено 3 проблемы:
+1. Badge `iOS двадцать семь точка три` (SD развернул цифры из-за rule 17) → Fix 1
+2. `panel_frame` label перекрывает содержимое → Fix 2 (bg-rect, CSS flex-start, coercion)
+3. Слишком маленькие ролики → Fix 3 (6–8/10–14/14–20 сцен, narration 18–30 слов)
+
+**Новый ролик с 5 сценами** (после Fix 1+2+3) — pending. Пользователь: «Результат уже лучше». Ждём review ChatGPT.
 
 ---
 
 ## 3. Архитектура
+Topic Scout → Topic Picker (LLM, 1 MWS)
+→ Transcript Fetcher (0 MWS)
+→ Script Writer (LLM, 1 MWS) — storyboard
+→ Scene Director (LLM, 1 MWS/сцену) — plan
+→ Director Critic (LLM, 1 MWS/сцену) — alignment score
+→ retry с feedback при score<0.7 или critical issue
+→ re-critique после retry
+→ Kokoro TTS (0 MWS)
+→ HyperFrames + GSAP (0 MWS)
+→ FFmpeg (0 MWS) — concat + loudnorm −16 LUFS + AAC
+→ Human Review (accept/reject/edit до 3 итераций)
 
-```
-Topic Scout (YouTube Data API mostPopular)
-  ↓
-Topic Picker (LLM, 1 MWS) — выбирает тему, даёт topic_ru / angle_ru / rationale
-  ↓
-Transcript Fetcher (youtube-transcript-api, 0 MWS) — native → auto-gen → fallback
-  ↓
-Script Writer (LLM, 1 MWS) — читает транскрипт, пишет СВОЙ русский storyboard
-  ↓
-Global Director = make_storyboard? Нет, Storyboard уже создан Script Writer.
-                     (make_storyboard используется только в ручном `kadrfarm run --topic`)
-  ↓
-Scene Director (LLM, 1 MWS на сцену) — план: объекты, подписи, события
-  ↓
-Kokoro TTS (0 MWS) — WAV на каждый shot
-  ↓
-HyperFrames + GSAP (0 MWS) — HTML/CSS/SVG → MP4 на сцену
-  ↓
-FFmpeg (0 MWS) — concat + loudnorm −16 LUFS + AAC mux
-  ↓
-Human Review (accept / reject / edit до 3 итераций)
-  ↓
-Accept → следующий цикл
-```
+text
 
-**Ключевой файл структуры** (в `src/kadrfarm/`):
-
-```
-config.py               — Settings (pydantic-settings, читает .env)
-cli.py                  — CLI: run, doctor, fetch, history, pick, transcript, script, review, recalc, autopilot
-pipeline.py             — Pipeline.run: оркестрация, кэш, атомарный run.json
-autopilot.py            — autopilot_one: pick→transcript→script→run→review
-review.py               — review_run + _smart_rebuild + _append_edit_log
-recalc.py               — recalc_run: coercion без LLM
+**Ключевые файлы (`src/kadrfarm/`):**
+config.py — Settings (pydantic-settings, .env)
+cli.py — CLI: run, doctor, fetch, history, pick, transcript, script, review, recalc, autopilot
+pipeline.py — Pipeline.run (P0.1 rescale events под WAV)
+autopilot.py — autopilot_one
+review.py — review_run + _smart_rebuild
+recalc.py — recalc_run (0 MWS coercion)
 topics/
-  scout.py              — YouTube mostPopular × regions × categories
-  picker.py             — LLM-судья темы
-  transcript.py         — youtube-transcript-api
-  script_writer.py      — Script Writer + edit_script (Fix 1: prompt с visual_motif + archetype)
+scout.py, picker.py, transcript.py
+script_writer.py — Fix 1 (visual_motif убран, archetype), P0.3 (brand names латиницей)
 director/
-  global_director.py    — make_storyboard (ручной `run --topic`) + EXAMPLE + _ensure_archetype_diversity (Fix 2)
-  scene_director.py     — make_scene_plan + _coerce_shot + _coerce_object + _has_development_events
-  prompts.py            — SCENE_SYSTEM_PROMPT (19 правил, ~20 КБ) + EXAMPLE_RESPONSE + build_scene_user_prompt
+global_director.py — make_storyboard + _ensure_archetype_diversity
+scene_director.py — make_scene_plan + coercion + P0.2 (event validation)
+prompts.py — SCENE_SYSTEM_PROMPT (v3.5, 19 правил, без visual_motif, 30 ui_kind → 33)
+critic.py — CRITIC_SYSTEM_PROMPT (v3, координаты, severity, should_retry),
+critique_scene, format_critic_feedback, CRITIC_THRESHOLD=0.7
 llm/
-  client.py             — LLMClient: creative_json (primary, no fallback), technical_json (with fallback)
-  schemas.py            — Pydantic: Storyboard, StoryboardScene, SceneCompositionPlan, Shot, Composition,
-                          ShapeObject (27 ui_kind), TextObject, PrimitiveObject (7 primitive_type),
-                          Event (move: {from,to}), SpeechAnchor, TextContent
-tts/
-  kokoro.py             — KokoroTTS адаптер
-  kokoro_engine.py      — скопирован из старого проекта (Kokoro-ru v2 ONNX, CPU)
-  kokoro_stress.py      — скопирован
-  text_normalization.py — скопирован (numbers → words, «когда-нибудь» и т.п.)
+client.py — creative_json (primary only), technical_json (with fallback)
+schemas.py — 33 ui_kind, TextObject.role + "kinetic", ShapeObject.emotion
+tts/ — Kokoro адаптер
 render/
-  hyperframes.py        — build_composition_html + _render_ui + _render_primitive +
-                          _build_connectors + _action_to_gsap + HyperFramesRenderer
-                          (Fix 4: word-by-word start_ms=100; Fix 4b: skip show для caption; Fix 5: без backdrop-filter)
-audio/
-  mixer.py              — _ffmpeg, concat_scenes, pad_wav_to_duration, mux_audio (loudnorm)
-history/
-  db.py                 — HistoryDB (SQLite _data/kadrfarm.db): videos, runs, reviews
-  normalize.py          — title_hash, jaccard для дедупа
-```
+hyperframes.py — build_composition_html + 33 ui_kind renderers + P0.1 captions
+audio/mixer.py
+history/db.py
 
-**Данные:**
-- `_data/kadrfarm.db` — история
-- `output/transcripts/<video_id>.json`
-- `output/scripts/<video_id>/storyboard.json` (+ `storyboard.bak_N.json`)
-- `output/autopilot_<video_id>/run.json` + `final.mp4` + `review_edit_log.json`
-- `output/autopilot_<video_id>/scenes/s_XXX/` — WAV, `hf_project/`, `s_XXX.mp4`
+text
 
-**Модели и runtime:**
-- `D:\my_projects\KadrFarm_v2\data` — junction на `D:\my_projects\KadrFarm\data` (Kokoro ONNX, RUAccent, espeak)
-- `assets/gsap.min.js` — скачивается один раз
-- `npx --yes hyperframes` — HyperFrames 0.10.51
+**Данные:** `_data/kadrfarm.db`, `output/transcripts/`, `output/scripts/<id>/storyboard.json`, `output/autopilot_<id>/` (run.json, final.mp4, scenes/)
 
 ---
 
-## 4. Ключевые технические решения (запомнить)
+## 4. Ключевые технические решения
 
 ### LLM
-- **creative_json**: primary only. Если primary упал → `LLMError: primary provider request failed; no provider fallback was attempted`. Никогда не переключаем creative на Ollama.
-- **technical_json**: primary → secondary (Ollama). Используется только для не-творческих задач (если появятся).
-- **MWS timeout**: 1800 s primary, 900 s secondary.
-- **JSON mode**: `KADR_LLM_JSON_MODE=object` → `response_format={"type":"json_object"}`.
+- **creative_json**: primary only. **Critic тоже использует creative_json** (не technical_json!) — согласованно с политикой «Critic влияет на качество → только самый сильный MWS».
+- **technical_json**: primary → secondary (Ollama) — для не-творческих задач (пока не используется).
+- MWS timeout: 1800 s primary, 900 s secondary.
+- `KADR_LLM_JSON_MODE=object` → `response_format={"type":"json_object"}`.
 
-### Pydantic-валидация (все три класса ошибок закрыты)
-- **Коннекторы**: `start_object_id` и `end_object_id` оба обязательны, оба должны существовать в композиции, **и быть разными** (self-arrow отклоняется).
-- **`move`**: принимает **только** `params: {"from": [x1,y1], "to": [x2,y2]}` (нормализованные 0..1). Любые другие ключи (включая `target_size`) → ValidationError. Без `from/to` — fallback на `fromTo y:24` в `_action_to_gsap`.
-- **Числовой текст**: если в `TextContent.text` есть цифры — `source_refs` или `text_source_ref` не пуст.
-- **SpeechAnchor**: duration_s должна быть ≈ len(text_excerpt)/15 c ±80%.
+### P0.1 — rescale events под реальную длительность WAV (pipeline.py)
+После TTS:
+```python
+ratio = new_duration / old_duration
+for ev in shot.events:
+    ev.start_ms = int(ev.start_ms * ratio)
+    ev.duration_ms = max(50, int(ev.duration_ms * ratio))
+    if ev.start_ms + ev.duration_ms > new_duration:
+        ev.duration_ms = max(50, new_duration - ev.start_ms)
+for anchor in shot.speech_anchors:
+    anchor.start_ms = int(anchor.start_ms * ratio)
+    anchor.end_ms = int(anchor.end_ms * ratio)
+shot.duration_ms = new_duration
+persist в run.json после каждого шота. Причина: pipeline использует реальную длительность WAV (audio-first), а events привязаны к plan.duration_ms (оценка LLM). Без rescale — события в хвосте не срабатывают.
 
-### Coercion (в `scene_director.py`, _coerce_shot / _coerce_object)
-Работает **без MWS**, применяется при `recalc` или при свежем `make_scene_plan`. Что делает:
-- **Кламп зоны**: x 80..1840, y 80..980 (все объекты)
-- **phone**: h ≥ 1.6 × w (квадрат → width уменьшается до h/1.65)
-- **laptop**: w ≥ 1.4 × h
-- **watch**: h ≥ 1.1 × w
-- **card в phone**: обрезается до внутренних границ (width ≤ phone.w − 48, height ≤ phone.h − 120)
-- **icon поверх TextObject**: если icon пересекает text > 15% — icon сдвигается вверх (или вниз)
-- **icon поверх timeline**: расширенный bbox (timeline.y − 60, где labels) → если icon пересекает > 5% — icon сдвигается вверх (если хватает места) или вниз
-- **text vs shape**: пересечение > 10% → font_size уменьшается до `min(28, fs*0.4)` (или text сдвигается вниз)
-- **cable label**: если label/subtitle содержит «кабел/провод/шнур/cable/wire/cord» → `color = "#1e2430"` (тёмный, не белый)
-- **контраст**: на светлом фоне (luminance > 0.55, alpha-осведомлённый) → тёмный текст; на тёмном → светлый. `_is_light_color` теперь учитывает alpha (`rgba(255,95,86,0.45)` над тёмным фоном = светлый, не false-positive).
+P0.2 — валидация events не выходят за duration_ms (scene_director._coerce_shot)
+После _coerce_event:
 
-### HyperFrames (рендер)
-- **`npx --yes hyperframes render ...`** — `--yes` обязателен, иначе npx виснет на «Ok to proceed?» (в subprocess prompt не виден → мнимый hang).
-- **`PRODUCER_FORCE_SCREENSHOT=true`** — ставится в `render_scene` перед запуском. Без него Chrome-путь на Windows может зависнуть.
-- **`--quiet`** — по умолчанию; снимается при `$env:HF_VERBOSE=1` (для дебага).
-- **`subprocess.run(..., encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)`** — иначе UnicodeDecodeError на cp1251-выводе.
-- **`stdin=DEVNULL`** — страховка от зависших prompt.
-- **Cache**: hash HTML → `.s_XXX.html_hash`. Совпал → `cache hit` → рендер пропускается (0 MWS + 0 минут).
-- **GSAP**: `assets/gsap.min.js`, копируется в `hf_project/gsap.min.js`. Загружается через `<script src="gsap.min.js">`. Не CDN — HyperFrames режет external.
+python
+if ev["start_ms"] < 0: ev["start_ms"] = 0
+if ev["start_ms"] >= shot_duration_ms: ev["start_ms"] = max(0, shot_duration_ms - 500)
+if ev["start_ms"] + ev["duration_ms"] > shot_duration_ms: ev["duration_ms"] = max(50, shot_duration_ms - ev["start_ms"])
+Клипуем с warning. Работает и в make_scene_plan, и в recalc.
 
-### Kokoro TTS
-- Скопирован целиком из старого проекта (`kokoro_engine.py`, `kokoro_stress.py`, `text_normalization.py`).
-- Модели — через **junction** `data/ → D:\my_projects\KadrFarm\data`.
-- `KokoroTTS.synthesize(text, out_wav)` — обёртка: `normalize_for_speech` → `synthesize_kokoro` → copy WAV.
-- Кэш: `manifest.json` в `.kokoro_work_<stem>`, повторный синтез того же текста — моментально.
-- RTF ≈ 0.28–0.30 (быстро).
-- `PyTorch was not found` — **безвредное** предупреждение из `transformers` (ruaccent его тянет). Можно замьютить `logging.getLogger("transformers").setLevel(ERROR)` — не сделано, не блокер.
+P0.3 — бренды латиницей (script_writer.py, правило 11)
+В narration (TTS) — кириллица допустима для произношения.
 
-### Тайминг (audio-first)
-- Длительность шота = **реальная длина WAV + 300 мс** (было 500, уменьшено по ревью — 1.2-1.3 с паузы раздражали).
-- Округление до кадра: `shot.duration_ms = ceil((audio_ms + 300) / frame_ms) * frame_ms`, где `frame_ms = 1000/fps = 40`. Это устраняет дрейф аудио/видео.
-- `pad_wav_to_duration(wav, target_ms)` — `apad=whole_dur=target_s` через ffmpeg. **Pipeline pad-ит в КОНЕЦ** — WAV стартует с 0.
-- `target_duration_ms` в storyboard — **не используется** для управления длительностью сцены в pipeline. Он ориентир для Script Writer, но финальный тайминг всегда от WAV.
-- `plan.shots[].duration_ms` тоже остаётся исходной оценкой (напр. 7000 при WAV 8.22с). События привязаны к нему, но word-by-word использует `shot.duration_ms - 300`.
+В title, key_points, visual_hint — латиница (ChatGPT, OpenAI, iOS).
 
-### Аудио-микс
-- `mux_audio`: `-af loudnorm=I=-16:TP=-1.5:LRA=11` + `-c:a aac -b:a 128k -ar 44100`. Нормализует до −16 LUFS (было −23.9 → стало ~ −16).
-- `KADR_MUSIC_DIR` / `KADR_SFX_DIR` в `.env` — есть, но `mixer.py` **не использует** (музыка/ducking пока не подключены).
+Сомнительные названия (корейский ASR выдал «스카이라이» → SkyLive вместо Skydive) — LLM ставит [?], _extract_brand_names() печатает список для ручной проверки перед run.
 
-### Caption (word-by-word) — Fix 4+4b+5
-- `_text_div` для caption разбивает на `<span class="kf-word" data-word-index="N">`.
-- CSS: `.kf-word { opacity: 0; display: inline; }`. На `.kf-text.caption-card` **НЕТ** `backdrop-filter` — headless Chromium не композитит дочерние opacity-анимации под ним (бокс рисуется, слова невидимы). Компенсация: background `.92`, border `.28`.
-- GSAP: `tl.to(sel, {opacity:1, duration:0.2})` — тайминг по длине слова (`weights = [len(w)]`), распределяется от **`start_ms = 100`** (Fix 4) до `shot.duration_ms - 300`. Причина: pipeline pad-ит WAV в КОНЕЦ (`apad`), аудио стартует с 0 → caption должен тоже. `speech_anchor.start_ms` (обычно 1200–1800) — догадка LLM, даёт лаг ~1с.
-- **Fix 4b**: show/fade-событие для caption с >1 словом **пропускается** в цикле `build_composition_html` (`event_targets`). Родительский `.kf-text.caption-card` остаётся `opacity:1` (CSS default), слова анимируются через word-by-word от 0.1с. Без этого родительский `gsap.fromTo("#shot-N [data-obj='caption']", …)` держит весь caption невидимым до `start_ms`.
-- **Fallback** (если нет события show/fade для caption): `tl.set(".kf-word", {opacity:1})` (было `gsap.set`) — контролируется timeline.
-- **Результат**: caption виден во всех 7 сценах (было 2/7), синхронен с речью.
+Правило 5 «без цифр» в key_points НЕ применяется к брендам с версией (iOS 27.3, iPhone 16, GPT-4) — это отдельно уточнено в prompt.
 
-### Review / edit loop
-- `accept`: `set_video_status(accepted)` + `add_review(accept)`.
-- `reject`: `set_video_status(human_rejected)` + `add_review(reject, prompt=reason)`.
-- `edit` (limit 3): `edit_script` → LLM переписывает storyboard → `_smart_rebuild` находит изменённые сцены → rebuild → `add_review(edit, prompt, response)` → снова в review.
-- **`_smart_rebuild`**: сравнивает `old != new` целиком (было — только narration/visual_hint/title → баг «edit не применялся»). Покрывает goal, key_points, target_duration_ms, archetype, всё.
-- **Важно:** `smart_rebuild` сбрасывает `state["scenes"][sid]` — при следующем `run` Scene Director вызывается заново для этой сцены (1 MWS). WAV тоже пересоздаётся.
+Director Critic (P1a) — director/critic.py
+Архитектура:
 
-### Autopilot
-- `autopilot_one`: `pick (1 MWS) → transcript (0) → script (1) → run (N сцен) → review`.
-- **Блокировка:** если в БД есть `status='produced'` (непроверенный ролик) — `autopilot` возвращает `blocked`, новая тема не тратится. Сначала `kadrfarm review`.
-- `--no-review`: не запускает review (для Task Scheduler). `run` → `produced`, выходит.
-- `--fetch`: дополнительно запустить `fetch` перед `pick`.
-- `--loop`: цикл пока есть pending (accept/reject/skip/quit). `blocked` / `error` — стоп.
-- `produced` устанавливается после `run`. `accepted` / `human_rejected` — из review.
+CRITIC_SYSTEM_PROMPT (v3) — координаты x/y/w/h, severity per issue, should_retry, критерий вложенности (phone с chat_bubble внутри ≠ placeholder), исключения для комикс-элементов
 
-### Fetch / Picker
-- `fetch`: `mostPopular` × 10 регионов (US, GB, DE, FR, ES, JP, KR, IN, BR, RU) × 3 категории (27 Education, 28 Science&Tech, 26 Howto). Ограничения: `min_duration=300` (5 мин), `max_duration=1200` (20 мин), title не содержит `#shorts`, `стрим`, `let's play`, `trailer`, `official video`, `lyrics`, `music video`, `!!`, `reaction`, `prank`, `episode N`, `part N` и т.п.
-- **404 по категории** (Education в RU) — пропуск, не ошибка. **403** — если все запросы упали → RuntimeError (было молчаливое `added_new=0`).
-- **`pick`**: LLM-судья выбирает одну тему из `pending`. Rejected (только явно непригодные): обзоры покупок, рецепты, трейлеры, влоги, реакции, музыка, игры-прохождения, «канал закрывается». **Не rejected**: те же темы, просто проигравшие конкуренцию (остаются в pending).
-- Дедуп: `title_hash` по нормализованному названию. `find_similar_accepted` — Jaccard ≥ 0.85. **Не глобальные темы, а конкретные названия роликов** (пользователь уточнил).
+_summarize_object — id, x, y, w, h + kind-specific (ui_kind, label, subtitle, icon, value, state, items_count)
 
-### Transcript
-- `youtube-transcript-api 1.2.6` (1.x API: `api.list()` + `fetch()`). **1.x-совместимо** — старый 0.6x-код с `_errors` убран.
-- Порядок: native-язык (ru/en/de/ja/ko/fr/es/it/pt) → auto-generated того же языка → первый попавшийся.
-- `is_generated=True` — не ошибка, а факт. Сохраняется в `.json`.
+_summarize_plan — shots + objects + events (action/target/start_ms)
 
-### Script Writer
-- LLM получает транскрипт оригинала (может быть на любом языке) + `topic_ru` + `angle_ru` + `rationale`.
-- Правила: НЕ переводить оригинал, писать **свой** русский storyboard. Только факты из транскрипта. Новый угол из `angle_ru`. 4–10 сцен (гибко). `visual_hint` + `narration` + `key_points` + `archetype` + `visual_motif`.
-- **Fix 1**: SYSTEM_PROMPT дополнен правилами 10 (`visual_motif`) и 11 (`archetype` + разнообразие: ≤2 подряд, ≥2 разных, финал SPLIT). JSON-пример: `visual_motif` top-level, `archetype` в каждой сцене, `target_duration_ms: 8000`. «5–10 минут» → «60–90 сек».
-- Edit mode (`edit_script`): LLM переписывает storyboard по промпту человека. Возвращает полный storyboard. Save `.bak_N`.
+critique_scene(llm, storyboard, scene_index, plan) → CriticResult(score, should_retry, issues, suggestions, raw)
 
-### Схемы и данные
-- `ShapeObject`: `shape_type: Literal["rect","circle","arrow","line","connector","ui"]`. **27 `ui_kind`**: phone, laptop, watch, card, list_row, toggle, chat_bubble, search_bar, badge, progress, icon, icon_grid, chart_bars, chart_line, stat_card, gauge, atom, wave, molecule, dna, timeline, clock, calendar, map_pin, coin, flow_node, infographic_ring.
-- `PrimitiveObject`: `kind: Literal["primitive"]`, `primitive_type: Literal["rect","circle","ellipse","line","polyline","polygon","path"]`. Используется для нестандартных объектов (феррит, кабель, микросхема, поршень).
-- `Composition.objects` — `list[Annotated[ShapeObject | TextObject | PrimitiveObject, Field(discriminator="kind")]]`.
-- `Event`: `event_id`, `action` (Literal `["move","fade","scale","rotate","show","hide"]`), `target_object_id`, `start_ms`, `duration_ms`, `params` (dict).
-- `Storyboard`: `title`, `visual_motif` (str, default ""), `scenes`.
-- `StoryboardScene`: `scene_id`, `title`, `goal`, `target_duration_ms`, `narration`, `key_points`, `visual_hint`, `archetype: Literal["FULLSCREEN","SPLIT","FLOW","RADIAL"]` (default FULLSCREEN).
-- **Events лежат в `shot.events`** (sibling of `composition`), НЕ в `shot.composition.events`. В `run.json`: `d['scenes'][sid]['plan']['shots'][0]['events']`.
+CRITIC_THRESHOLD = 0.7
 
-### Промпты
-- **`SCENE_SYSTEM_PROMPT`** — ~20 КБ, 19 правил. f-строка. **ЛЮБОЙ JSON-пример внутри — с `{{ }}`** (иначе ValueError format specifier).
-- Правила 12 (развитие во времени), 14 (speech anchors + события), 18 (primitive), 19 (archetype + visual_motif) — добавлены в P0/P1a.
-- Правило 12: минимум 2 события развития (`move`/`scale`/`rotate`/`fade`/`hide`) после show, в интервале 30–90% длительности. Не всё в первые 1500 мс.
-- Правило 19: следовать `archetype` из storyboard: FULLSCREEN (1 крупный объект), SPLIT (2 панели), FLOW (3-4 узла + стрелки), RADIAL (центр + сателлиты). Соблюдать `visual_motif`.
-- `build_scene_user_prompt` передаёт: `visual_motif`, `archetype` (текущей сцены), весь `storyboard`, цель/наррацию/key_points/visual_hint, готовые планы предыдущих сцен.
+format_critic_feedback(critic) — форматирует issues с [SEVERITY] префиксом
 
-### Валидатор development events
-- `_has_development_events(plan)` → True, если есть хоть одно событие `move`/`scale`/`rotate`/`hide`.
-- В `make_scene_plan`: если False → `log.warning("scene s_XXX: no development events")`. **Не блокирует** (пока), только варнинг.
-- **На практике**: dev-events генерятся корректно (2–4 на сцену) — подтверждено на WibWrLcy_30 и wtYsma4H_ms. P1b не нужен.
+Логика в make_scene_plan:
 
-### Safety net для archetypes
-- `_ensure_archetype_diversity(scenes)` в `global_director._coerce_storyboard` (Fix 2).
-- Если все сцены `FULLSCREEN` (и ≥4 сцен) — распределить по паттерну `[FULLSCREEN, SPLIT, FLOW, RADIAL]`, финал = `SPLIT`.
-- Если уже ≥2 разных archetype — оставить как есть (LLM справился).
+python
+if critic_retries_used < max_critic_retries:
+    critic = critique_scene(...)
+    if not critic.should_retry and critic.score >= CRITIC_THRESHOLD:
+        return plan  # OK
+    critic_retries_used += 1
+    messages.append(format_critic_feedback(critic))
+    continue  # retry SD
 
----
+# после retry — recheck
+recheck = critique_scene(...)
+if not recheck.should_retry and recheck.score >= CRITIC_THRESHOLD:
+    return plan
+log.warning("recheck still ...")
+# kadr_strict_critic=0 → accept, =1 → raise
+Severity levels:
 
-## 5. Что было недавно сделано (хронология)
+critical — зритель НЕ поймёт тезис (narration про 2 часа → gauge 90% без сравнения; phone с пустым screen; placeholder вместо видео). → score ≤ 0.55, should_retry=True
 
-### P0 (закрыт, 19 passed)
-Патч 1:
-- `UnboundLocalError` в caption fallback — исправлен. Caption без `show` теперь просто `gsap.set(".kf-word", {opacity:1})`, без доступа к неопределённым `start_ms`/`end_ms`.
-- `_smart_rebuild`: полное сравнение `old != new` + обработка удалённых сцен.
-- `move` schema: теперь принимает `{from,to}` (и только их). `test_move_no_params` остался passed (target_size не в allowed).
-- `_is_light_color`: alpha-aware — `rgba(255,95,86,0.45)` над тёмным = светлый; в панелях SPLIT тёмный текст на красном больше не появляется.
-- 11 тестов в `tests/test_p0_fixes.py`.
+major — детали смазаны (2 способа, показан 1; только show-события; эмодзи вместо конкретной иконки). → score ≤ 0.75
 
-Патч 2:
-- `youtube-transcript-api>=1.0` в `pyproject.toml` `dependencies`. `pip install -e .` подтвердил.
-- `create_run` в `Pipeline.run` (запись run в БД `_data/kadrfarm.db`). `run_id` в `run.json`.
-- `add_review` в `review.py` — accept / reject / edit.
-- `word-break: break-word` → `word-break: normal; overflow-wrap: break-word` (в ~8 местах CSS). Закрывает «Инфраструкту/ра» (рвалось посреди слова).
-- `loudnorm I=-16:TP=-1.5:LRA=11` в `mux_audio`.
-- `raw_dur = audio_ms + 300` (было 500).
-- `scout_into_db`: если все запросы упали (requests=0 и errors) → `RuntimeError`, а не молчаливый 0.
+minor — косметика. → score 0.70–0.84, should_retry=False
 
-### P1a (применён, 27 passed)
-- `Storyboard.visual_motif: str = ""`.
-- `StoryboardScene.archetype: Literal["FULLSCREEN","SPLIT","FLOW","RADIAL"] = "FULLSCREEN"`.
-- `SCENE_DIRECTOR_VERSION = "scene-director-v3.4"`.
-- `SCENE_SYSTEM_PROMPT`: правило 12 переписано (развитие во времени), правило 14 расширено (события по anchor), правило 19 добавлено (archetype), `Проверь все 19 пунктов`.
-- `PRIMITIVES_BLOCK` убран как отдельная переменная; секция 18 — внутри `SCENE_SYSTEM_PROMPT` f-строки. **JSON-примеры удвоены** (`{{ }}`) — иначе ValueError.
-- `build_scene_user_prompt`: добавлены `visual_motif` + `archetype` в начало prompt.
-- `_has_development_events` + warning в `make_scene_plan`.
-- `global_director.py`: EXAMPLE с archetype, `_coerce_storyboard` нормализует archetype (если мусор → FULLSCREEN).
-- 8 тестов в `tests/test_p1_archetypes.py`. **1 падал** (тест `test_development_rule_in_system_prompt` — case-sensitive «минимум 2» vs «МИНИМУМ 2»). Фикс: `low = SCENE_SYSTEM_PROMPT.lower(); assert "развитие" in low and "минимум 2" in low`.
+Исключения (НЕ placeholder): character, sound_bubble, panel_frame, TextObject role="kinetic" — комикс-элементы (программный SVG/CSS, не эмодзи). Если narration спокойный, а в плане 5 sound_bubble — major, но НЕ placeholder.
 
-### P1a подтверждён + Fix 1–5 (WibWrLcy_30 rejected, wtYsma4H_ms pending/accepted)
+Стоимость: 1 MWS на критику + 1 MWS на retry SD + 1 MWS на re-critique = +3 MWS на сцену в худшем случае. При 7 сценах — 14–21 MWS (vs 7 без Critic).
 
-После P1a был прогон `autopilot` на теме WibWrLcy_30 (AI-очки Gentle Monster). Обнаружено:
-- `visual_motif=''`, все `archetype=FULLSCREEN` — **Script Writer не генерил эти поля** (промпт не обновлён)
-- Caption-объекты есть во всех 7 сценах, но видны только в 2 (s_002, s_007), с лагом ~1с
-- dev-events при этом генерились корректно (2–4 на сцену) — **P1b не нужен**
+P1e — 3 новых ui_kind (render/hyperframes.py + prompts.py)
+browser_window — окно браузера: tab + адресная строка + content. label = заголовок вкладки, subtitle = URL, icon = favicon. Для тем про ChatGPT/OpenAI, веб-сервисы, «видит экран».
 
-Диагностика:
-- `shot.events` (sibling of `composition`) — правильный путь к событиям. `shot.composition.events` НЕ существует.
-- Caption-лаг: `speech_anchor.start_ms` (LLM) = 1200–1800мс ≠ реальный WAV (стартует с 0). Плюс show-event для caption держал родителя в `opacity:0` до `start_ms`.
-- Caption невидим: `backdrop-filter: blur(12px)` на `.kf-text.caption-card` — headless Chromium не композитит дочерние opacity-анимации под ним.
+video_editor — видеоредактор: toolbar + preview frame + timeline. label = проект, subtitle = badge на preview, icon = эмодзи внутри preview, items = клипы. Для «монтаж», «обрезка», «редактор».
 
-**Fix 1** (Script Writer prompt, `topics/script_writer.py`):
-- JSON-пример: `visual_motif` (top-level), `archetype` в каждой сцене
-- правило 10 (`visual_motif` — конкретный образ 2–6 слов)
-- правило 11 (`archetype` + разнообразие: ≤2 подряд одинаковых, ≥2 разных, финал SPLIT)
-- `target_duration_ms` пример: `8000` (было 6000) — ближе к реальному WAV
-- «5–10 минут» → «60–90 сек» (опечатка старого промпта)
+desktop_screen — рабочий стол: icon_grid + taskbar + clock. items = иконки, label = placeholder поиска. Для хука про ПК, «рабочий стол», «много окон».
 
-**Fix 2** (`_ensure_archetype_diversity` в `global_director._coerce_storyboard`):
-- safety net: если все `FULLSCREEN` → распределить по паттерну `[FULLSCREEN, SPLIT, FLOW, RADIAL]` (финал SPLIT)
-- если ≥2 разных archetype — оставить как есть
+Итого 33 ui_kind (было 30, +3 P1e, +0 P1f — sound_bubble/panel_frame/character добавлены, но kinetic — это role TextObject).
 
-**Fix 4** (`hyperframes.py`, word-by-word): `start_ms = 100` (было `cap_event.start_ms`), `end_ms = max(start_ms+100, shot.duration_ms-300)`.
+P1f — комикс-элементы (render/hyperframes.py + prompts.py)
+sound_bubble — органический пузырь «БАХ!», «ОЙ!», «ВЖУХ!» с толстой чёрной обводкой, наклоном, цветом (жёлтый/красный/синий). label = текст звука, color. Для кульминаций.
 
-**Fix 4b** (`hyperframes.py`, event-цикл): пропуск show/fade для caption с >1 словом — родитель не анимируется, остаётся `opacity:1` по умолчанию.
+panel_frame — толстая чёрная рамка 8px + тень 6px (как комикс-панель). label = заголовок, subtitle. В _is_bg_rect → всегда bg-layer (label сверху, дети ниже coercion-сдвигом на 90px).
 
-**Fix 5** (CSS `.kf-text.caption-card`): убран `backdrop-filter: blur(12px)`. Компенсация: background `.82→.92`, border `.22→.28`.
+character — SVG-персонаж (голова-круг, тело-прямоугольник, брови/рот по emotion). 5 эмоций: neutral, happy, surprised, worried, scared. label = имя. Для реакций «пользователь удивлён», «человек vs ИИ».
 
-**Проверка на wtYsma4H_ms** (ChatGPT SkyDive, 55 сек):
-- `motif='светящийся курсор-сфера'` ✓
-- archetypes: FULLSCREEN→RADIAL→SPLIT→FLOW→FULLSCREEN→RADIAL→SPLIT (финал SPLIT) ✓ — LLM справился сам, safety net не задействован
-- Caption виден во всех 7 сценах, `data-word-index='0'` на `0.100`с, нет `fromTo` для родителя, нет `backdrop-filter` ✓
-- Движение в каждой сцене (scale/move/show/hide) ✓
-- Мелкие семантические огрехи (gauge=0.1 при «в десятки раз быстрее», stat_card без числа) — в P1c
+TextObject role="kinetic" — текст с толстой чёрной обводкой (-webkit-text-stroke: 6px), uppercase, наклоном (-3deg). Default size 96-140, default color #ffdd55. Для «НЕЕЕТ!», «ВОТ ЭТО ДА!».
 
----
+Coercion для panel_frame:
 
-## 6. Что делать дальше (roadmap)
+_is_bg_rect → panel_frame всегда в bg-layer (z-index 1, под children)
 
-### P1b — ОТМЕНЁН
-`_has_development_events` возвращает `True` для всех сцен в wtYsma4H_ms и WibWrLcy_30 (2–4 dev-events на сцену). Retry не нужен. Разнообразие archetypes обеспечивается Fix 1 (правило 11) + Fix 2 (`_ensure_archetype_diversity`).
+CSS .kf-ui-panel-frame → justify-content: flex-start; padding-top: 14px (label сверху)
 
-### P1c — Layout QA + семантические проверки (0 MWS, чисто Python)
-Проверки перед рендером (можно как `layout_qa.py` + вызов в `pipeline.Pipeline.run`):
-- bbox вне кадра (x<0, x+w>1920, y<0, y+h>1080) — skip/warn
-- перекрытие bbox двух объектов > 70% — warn
-- контраст (luminance diff < 0.4) — авто-fix цвета текста
-- ширина текста > ширины блока — авто-уменьшение font-size или wrap
-- gauge: если label/narration содержит «скор/быстр/ускор» и value < 0.5 → value = max(value, 0.85)
-- stat_card: label не число (нет цифр) → warn или заменить на card/badge
-- motif_sphere пересекает center_ai >50% → сдвинуть или уменьшить сферу
+_coerce_shot → дети сдвигаются вниз, если oy < py + label_zone (60px если нет subtitle, 90px если есть)
 
-### P1d — Director Critic (0 MWS для MWS, если через secondary/Ollama)
-- Отдельный LLM-вызов (secondary/Qwen 2.5:14b, технический):
-  «Вот план сцены — есть ли развитие? если только show — верни `needs_events: true` + рекомендации».
-- Если `needs_events` — retry Scene Director с feedback.
-- Пока не реализован.
+Fix 1+2+3 после Ul-U9UNQOuY (iOS 27.3, 2-сценный тест)
+Fix 1 (prompts.py rule 17): бренды с версией (iOS 27.3, GPT-4, iPhone 16) — латиница + цифры, «без цифр» не применяется к названиям.
 
-### P2 — потом
-- **Музыка + SFX** (`KADR_MUSIC_DIR` в `.env` уже есть, mixer не использует): loop из музыки, ducking (`KADR_DUCK_DEPTH`), whoosh на переходах, SFX через `KADR_SFX_DIR`.
-- **Фактчекинг**: Brave Search / SerpAPI ключ — отдельный этап: выделить проверяемые утверждения, искать подтверждения, сверять числа/даты/имена, помечать неподтверждённое для ревью. `source_refs` сейчас валидируется по факту наличия, не по соответствию.
-- **Расширение тестов**: renderer, pipeline, review, audio/mixer — почти не покрыты (сейчас 27 тестов — только schemas + p0 + p1a).
-- **Task Scheduler**: `schtasks /Create /SC DAILY /TN "KadrFarm-Autopilot" /TR "cmd /c cd /d D:\my_projects\KadrFarm_v2 && .venv\Scripts\kadrfarm.exe autopilot --fetch --no-review >> output\autopilot.log 2>&1" /ST 09:00 /F`. Логика: если produced → blocked, ждёт review.
-- **README.md**: сейчас очень короткий, дополнить.
-- **Расширение архетипов** (COMPARE, TIMELINE, GRID, DATA) — по мере появления тем.
+Fix 2 (hyperframes.py + scene_director.py): panel_frame → bg-layer, CSS flex-start, coercion сдвиг детей.
 
----
+Fix 3 (script_writer.py): сцены 6–8 (простая) / 10–14 (средняя) / 14–20 (сложная), narration 18–30 слов, правило 4b «глубина раскрытия» (не перечисление фактов, а история: хук → контекст → механика → почему → примеры → риски → контраст → вывод), target_duration_ms default 12000.
 
-## 7. Известные проблемы и подводные камни
+HyperFrames (рендер)
+npx --yes hyperframes — --yes обязателен
 
-### Критичные при работе
-1. **`npx --yes hyperframes`** — без `--yes` npx виснет на «Ok to proceed?» (в subprocess prompt не виден → мнимый hang).
-2. **`PRODUCER_FORCE_SCREENSHOT=true`** — без этого Chrome-путь может зависнуть. Ставится в `render_scene` перед subprocess.
-3. **`subprocess.run(..., encoding="utf-8", errors="replace")`** — иначе UnicodeDecodeError на cp1251-выводе ffmpeg/npx.
-4. **Pylance периодически теряет venv** (`reportMissingImports` для pydantic_settings, kadrfarm, youtube_transcript_api) — не проблема кода, `Ctrl+Shift+P` → Python: Select Interpreter → `.venv\Scripts\python.exe` → Reload Window. Или `.vscode/settings.json` с `python.defaultInterpreterPath`.
-5. **f-строки с JSON**: любой JSON-пример в `SCENE_SYSTEM_PROMPT` (f-строка) должен быть с `{{ }}`. Иначе `ValueError: Invalid format specifier`. Правило: если добавляешь JSON в промпт — удвой все скобки, либо выноси в отдельную `"""` переменную.
-6. **MWS credit budget**: не удаляй `run.json` без нужды (пересоздаст все N планов = N MWS). Используй `recalc --only s_XXX` для coercion-фиксов (0 MWS). `edit` стоит 1 MWS (edit_script) + N_changed MWS (Scene Director на изменённые). `--resume` не нужен — Pipeline.run **всегда** резюмит по `run.json`.
-7. **Word-break**: сейчас везде `word-break: normal; overflow-wrap: break-word` — НЕ `anywhere`. Иначе «Инфраструктура» рвётся на «Инфраструкту/ра».
-8. **Промпт и примеры**: `EXAMPLE_RESPONSE` в `prompts.py` — это **не тема** для копирования. Там тема «синий свет рассеивается» (нейтральный образец). Global Director EXAMPLE — «Почему небо голубое». Script Writer EXAMPLE — абстрактный «X». Не подгонять под конкретный ролик.
-9. **`shot.events` (sibling of `composition`) — правильный путь к событиям.** `shot.composition.events` НЕ существует (Composition = только objects). В `run.json`: `d['scenes'][sid]['plan']['shots'][0]['events']`, не `['composition']['events']`.
+PRODUCER_FORCE_SCREENSHOT=true — ставится в render_scene
 
-### Не-блокеры (можно улучшить)
-- `PyTorch was not found` — предупреждение из transformers, не влияет. Мьютить: `logging.getLogger("transformers").setLevel(ERROR)`.
-- `target_duration_ms` в storyboard не используется для управления длительностью сцены. `plan.shots[].duration_ms` тоже остаётся исходной оценкой (напр. 7000 при WAV 8.22с) — pipeline использует реальную длительность WAV. События привязаны к `duration_ms` в плане, но word-by-word использует `shot.duration_ms - 300`.
-- `_data/kadrfarm.db`: `runs` и `reviews` таблицы — заполняются только после P0 патча 2. Если старые runs (до P0) — они без `run_id`. После P0 нового прогона `create_run` создаст запись.
-- `KADR_MUSIC_DIR` / `KADR_SFX_DIR` — не используются, музыка/ducking не подключены.
-- Семантические огрехи LLM: gauge=0.1 при «в десятки раз быстрее» (s_005 wtYsma4H_ms), stat_card без числа (s_004). P1c.
-- motif_sphere в s_002 (RADIAL) перекрывает center_ai (~100px). Читается как «сфера вокруг AI», не критично.
-- Паузы 1.2-1.3 с — уменьшены (500→300 мс), но при длинных словах Kokoro всё ещё может паузить. Это не баг, а свойство TTS.
+subprocess.run(..., encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
 
----
+Cache: hash HTML → .s_XXX.html_hash
 
-## 8. Команды-справочник
+GSAP: assets/gsap.min.js копируется в hf_project/gsap.min.js
 
-```powershell
-# Активация venv (VS Code / PowerShell)
+JS SyntaxError fix — _action_to_gsap (move)
+БЫЛО (баг, ломал всю сцену): {x:58px, y:-54px} — невалидный JS → <script> не парсится → window.__timelines не создаётся → сцена статична + caption невидим
+СТАЛО: {x:"58px", y:"-54px"} — значения px в кавычках
+Тест: tests/test_hyperframes_js.py::test_move_gsap_has_quoted_px (регрессия)
+Правило: любое значение с юнитами (px, deg, %) в GSAP объекте — в кавычках. Числа без юнитов ({x:58}, {scale:1.2}) — ок (GSAP интерпретирует x/y как px).
+
+Caption word-by-word (Fix 4+4b+5)
+start_ms = 100 (Fix 4 — привязка к WAV с 0, не к speech_anchor.start_ms)
+
+skip show-event для caption с >1 словом (Fix 4b — родитель не анимируется, остаётся opacity:1)
+
+без backdrop-filter на .kf-text.caption-card (Fix 5 — headless Chromium не композитит дочерние opacity-анимации под ним)
+
+tl.set(".kf-word", {opacity:1}) как fallback
+
+visual_motif — УДАЛЁН (Fix C1+C2)
+Scene Director prompt: убран «Соблюдать visual_motif» из правила 19, правило 20 (motif-as-accent) удалено
+
+Script Writer prompt: visual_motif убран из JSON-примера, правило 10 удалено
+
+Storyboard.visual_motif в schema остаётся (default ""), не заполняется
+
+Coercion _coerce_shot Fix A2 — safety net: если LLM сам нарисует «сфера/sphere/motif» → уменьшить до 140px, обнулить label, сдвинуть в угол при overlap >20%
+
+Причина: Scene Director интерпретировал «следуй motif» как «нарисуй объект в каждой сцене». Сфера 300×300 перекрывала ChatGPT/gauge/label. Archetype + development events + caption уже решают проблему «однообразия+статики» без motif.
+
+Тайминг
+Длительность шота = WAV + 300 мс, округление до frame_ms (1000/fps = 40)
+
+pad_wav_to_duration — apad=whole_dur — pad в КОНЕЦ, WAV стартует с 0
+
+target_duration_ms в storyboard — ориентир, не управляет длительностью (всегда от WAV)
+
+Аудио
+mux_audio: -af loudnorm=I=-16:TP=-1.5:LRA=11, -c:a aac -b:a 128k -ar 44100
+
+KADR_MUSIC_DIR/KADR_SFX_DIR — есть в .env, mixer НЕ использует (P2)
+
+Autopilot / Review
+autopilot_one: pick→transcript→script→run→review
+
+produced → autopilot blocked (сначала review)
+
+--no-review — для Task Scheduler
+
+smart_rebuild сбрасывает state["scenes"][sid] — SD вызывается заново при run (1 MWS)
+
+Edit limit 3 итерации
+
+Schemas
+33 ui_kind: phone, laptop, watch, card, list_row, toggle, chat_bubble, search_bar, badge, progress, icon, icon_grid, chart_bars, chart_line, stat_card, gauge, atom, wave, molecule, dna, timeline, clock, calendar, map_pin, coin, flow_node, infographic_ring, browser_window, video_editor, desktop_screen, sound_bubble, panel_frame, character
+
+TextObject.role — добавлено "kinetic"
+
+ShapeObject.emotion — Literal["neutral","happy","surprised","worried","scared"] | None
+
+Events в shot.events (sibling of composition), НЕ shot.composition.events
+
+Промпты — f-строки
+ЛЮБОЙ JSON-пример в SCENE_SYSTEM_PROMPT (f-строка) должен быть с {{ }} (иначе ValueError: Invalid format specifier). Правило: если добавляешь JSON в prompt — удвой скобки, либо вынеси в отдельную """ переменную.
+
+Safety net archetype diversity
+_ensure_archetype_diversity в global_director._coerce_storyboard — если все сцены FULLSCREEN и ≥4 сцен → распределить по [FULLSCREEN, SPLIT, FLOW, RADIAL], финал SPLIT.
+
+5. Что было недавно сделано (хронология)
+P0 (закрыт, 19 passed)
+Патч 1 — caption fallback UnboundLocalError, _smart_rebuild полное сравнение, move schema {from,to}, _is_light_color alpha-aware, 11 тестов.
+
+Патч 2 — youtube-transcript-api>=1.0, create_run в Pipeline, add_review, word-break: normal; overflow-wrap: break-word, loudnorm −16, raw_dur = audio_ms+300, scout_into_db RuntimeError при 0 requests.
+
+P1a (27 passed)
+Storyboard.visual_motif, StoryboardScene.archetype, SCENE_DIRECTOR_VERSION = "scene-director-v3.4"
+
+Правило 12 (развитие во времени), 14 (speech anchors), 18 (primitive), 19 (archetype)
+
+_has_development_events + warning
+
+8 тестов test_p1_archetypes.py
+
+P1a подтверждён + Fix 1–5 (WibWrLcy_30 rejected, wtYsma4H_ms)
+Fix 1: Script Writer prompt — visual_motif, archetype, target_duration_ms 8000, «60–90 сек»
+
+Fix 2: _ensure_archetype_diversity
+
+Fix 4/4b/5: caption (start_ms=100, skip show-event, без backdrop-filter)
+
+Проверено на wtYsma4H_ms: motif='светящийся курсор-сфера', archetypes чередуются, caption 7/7
+
+JS SyntaxError fix + Fix A2/B + P0.1–P0.3 (23.12.2026)
+JS SyntaxError в _action_to_gsap (move): {x:58px} → {x:"58px"}. Тест test_hyperframes_js.py.
+
+Fix A2 (coercion): motif-объекты (label содержит «сфера/sphere/motif») → ≤140px, label=None, угол при overlap>20%
+
+Fix B (coercion): gauge semantic — HIGH_KW («скор/быстр/эффективн») + value<0.5 → 0.9; LOW_KW + value>0.5 → 0.1
+
+P0.1 (pipeline.py): rescale events под реальную длительность WAV
+
+P0.2 (scene_director._coerce_shot): валидация events не выходят за duration_ms
+
+P0.3 (script_writer.py): правило 11 про бренды латиницей, _extract_brand_names + warning перед run
+
+P1a Critic — 3 итерации (24.12.2026)
+v1 (critic.py с координатами, но без severity): ручной тест s_005 ZMH → score 0.85 (должно было быть 0.45). Critic пропустил placeholder (два circle с текстом «Размытие лица»).
+
+v2 (severity-based, should_retry, re-critique): s_005 → 0.45, s_001 → 0.45 ✓. Но на q6PdVeLyAss все 7 сцен = 0.55 (floor из «≥3 issues → ≤0.55»).
+
+v3 (финальная): убран floor, добавлено per-issue severity (critical/major/minor), should_retry=True только при critical или 2+ major. Координаты в _summarize_object. Критерий вложенности (phone с chat_list внутри ≠ placeholder).
+
+Проверка v3: s_001 q6PdVeLyAss (phone с icon_grid внутри) → score 0.82, should_retry=False, 1 minor issue ✓.
+
+Проблемы при применении:
+
+test_critic.py 5 фейлов из-за несогласованности с make_scene_plan (старая версия с "; ".join(critic.issues) вместо dict, без should_retry, без re-critique). Заменён make_scene_plan целиком.
+
+Дубликат class CriticResult в critic.py (первый без should_retry, второй с ним). Убран первый.
+
+P1e — 3 новых ui_kind (24.12.2026)
+browser_window, video_editor, desktop_screen
+
+schemas.py: Literal +3 значения → 30 ui_kind
+
+hyperframes.py: CSS + 3 renderer + _UI_RENDERERS +3
+
+prompts.py: rule 17 → catalog A2 «Окна и рабочие столы» + «КАТАЛОГ (30 примитивов)»
+
+tests/test_ui_new.py — 8 тестов
+
+Total 41 passed
+
+P1f MVP — комикс-стиль (25.12.2026)
+schemas.py: ui_kind +3 (sound_bubble, panel_frame, character) → 33; ShapeObject.emotion; TextObject.role + "kinetic"
+
+hyperframes.py: CSS (sound, panel-frame, character, kinetic), 3 renderer, _text_div ветка kinetic
+
+prompts.py: rule 2b (kinetic text), catalog A3 (комикс-элементы)
+
+tests/test_ui_comic.py — 10 тестов
+
+Total 55 passed
+
+Preview: output/p1f_preview.html — 5 персонажей + 3 звука + panel + kinetic
+
+Проблема при preview: seek(4.0) = конец шота → scene-fade opacity 1 → чёрный экран. Fix: .scene-fade { display: none !important; } + seek(2.0) (до fade-out в 3.85с).
+
+Fix 1+2+3 после Ul-U9UNQOuY (25.12.2026)
+Fix 1 — iOS 27.3 не разворачивается в «двадцать семь точка три»
+
+Fix 2 — panel_frame overlap: bg-layer, CSS flex-start, coercion
+
+Fix 3 — размер ролика: 6–8/10–14/14–20 сцен, narration 18–30 слов, глубина раскрытия
+
+trim_storyboard.py — тестирование на 2–5 сценах
+
+GitHub repo PurusCode/KadrFarm_v2 — main, 2 коммита (initial + assets/gsap.min.js)
+
+Critic prompt — исключения для комикс-элементов (character/sound_bubble/panel_frame/kinetic — не placeholder)
+
+6. Что делать дальше (roadmap)
+P1c — Layout QA + семантические проверки (0 MWS)
+bbox вне кадра — skip/warn (частично есть в _coerce_object)
+
+перекрытие bbox > 70% — warn
+
+контраст (luminance diff < 0.4) — авто-fix
+
+ширина текста > ширины блока — авто-уменьшение font-size
+
+gauge semantic (уже Fix B) — расширить на narration
+
+stat_card без числа → warn
+
+motif_sphere пересекает center_ai >50% → сдвинуть/уменьшить
+
+P1d — multi-anchor speech sync (большой блок)
+Scene Director генерит несколько speech_anchors (по 1 на смысловой фрагмент)
+
+События привязываются к anchor.start_ms
+
+После TTS — re-sync (найти где произносится «календарь» → сдвинуть события)
+
+Реализация: второй этап pipeline после WAV → эвристика по тексту или LLM
+
+P2 — потом
+Музыка + SFX: loop, ducking, whoosh, SFX
+
+Фактчекинг: Brave Search / SerpAPI — сверка чисел/дат/имён
+
+Расширение тестов: pipeline, renderer, review, audio/mixer
+
+Task Scheduler: schtasks /Create /SC DAILY /TN "KadrFarm-Autopilot" /TR "..." /ST 09:00 /F
+
+README.md — дополнить
+
+Расширение архетипов: COMPARE, TIMELINE, GRID, DATA
+
+Character v2: больше эмоций (angry, laughing, thinking, confused), жесты, разные цвета одежды
+
+Comic transitions: слайд/зум между «панелями» (сцена = панель)
+
+Halftone background: точечный паттерн как в старых комиксах
+
+Speech bubble с хвостом: chat_bubble в комикс-стиле
+
+7. Известные проблемы и подводные камни
+Критичные
+npx --yes hyperframes — без --yes npx виснет
+
+PRODUCER_FORCE_SCREENSHOT=true — ставится в render_scene
+
+subprocess.run(..., encoding="utf-8", errors="replace", stdin=DEVNULL)
+
+Pylance периодически теряет venv — не проблема кода. Ctrl+Shift+P → Select Interpreter → .venv\Scripts\python.exe → Reload Window. Или pyrightconfig.json с reportMissingImports: "none". Это не блокер — pytest работает.
+
+f-строки с JSON: {{ }} в любом JSON-примере внутри f-строки
+
+MWS credit budget: не удалять run.json без нужды. recalc --only s_XXX (0 MWS) для coercion-фиксов. Critic стоит 1 MWS на сцену (даже OK) + 1 MWS на retry SD + 1 MWS re-critique.
+
+word-break: normal; overflow-wrap: break-word (НЕ anywhere)
+
+EXAMPLE_RESPONSE — не тема для копирования, абстрактный образец
+
+shot.events (sibling of composition), НЕ shot.composition.events
+
+GSAP значения с юнитами — в кавычках: {x:"58px"} не {x:58px}
+
+panel_frame label сверху — не перекрывает содержимое (Fix 2 — _is_bg_rect + CSS justify-content: flex-start + coercion сдвиг на 90px)
+
+iOS 27.3 / GPT-4 — НЕ транслитерировать (Fix 1 — rule 17 имеет исключение)
+
+visual_motif удалён — не возвращать! Если хочется «связности» — через character (один персонаж во всех сценах)
+
+Не-блокеры
+PyTorch was not found — безвредно (transformers)
+
+target_duration_ms не управляет длительностью — только ориентир
+
+KADR_MUSIC_DIR/KADR_SFX_DIR — не используются
+
+Семантические огрехи LLM: gauge 0.1 при «быстрее» (Fix B ловит), stat_card без числа (P1c), motif_sphere пересекает center_ai (P1c)
+
+Паузы Kokoro 1.2–1.3с (уже 300мс pad, но TTS может паузить на длинных словах)
+
+— перед > в PowerShell: <id> — это плейсхолдер, не глиф
+
+Critic + retry при score<0.7: 1 MWS даже если план OK (Critic вызывается всегда при max_critic_retries >= 1). Это цена quality gate.
+
+Recheck после retry: +1 MWS на каждую retry-сцену (нужно для контроля улучшения)
+
+При kadr_strict_critic=0: recheck <0.7 → accept + warning (не блокирует). При =1: raise.
+
+8. Команды-справочник
+powershell
+# Активация venv
 Set-Location D:\my_projects\KadrFarm_v2
 .\.venv\Scripts\Activate.ps1
 
 # Проверка окружения
-kadrfarm doctor                     # ffmpeg, ffprobe, npx
-python -c "from kadrfarm.config import get_settings; s=get_settings(); print(s.llm_primary_model, bool(s.llm_primary_api_key))"
+kadrfarm doctor
 
-# Полный autopilot (pick → transcript → script → run → review) — ~10 MWS
+# Полный autopilot — ~15–20 MWS
 kadrfarm autopilot
 
-# Autopilot с fetch и без review (для Task Scheduler) — ~10 MWS
+# Autopilot --no-review (для Task Scheduler)
 kadrfarm autopilot --fetch --no-review
 
-# Autopilot в цикле (пока есть pending)
-kadrfarm autopilot --loop
+# Поэтапно
+kadrfarm pick                        # 1 MWS
+kadrfarm transcript <id>             # 0 MWS
+kadrfarm script <id>                 # 1 MWS (печатает brand names warning)
 
-# Только fetch (YouTube API — 0 MWS)
-kadrfarm fetch --min-dur 300
+# Тестировать на N сценах (trim storyboard)
+python trim_storyboard.py output\scripts\<id>\storyboard.json 5
+kadrfarm run --run-dir .\output\autopilot_<id>_5sc --storyboard .\output\scripts\<id>\storyboard_5scenes.json
 
-# Только pick (1 MWS)
-kadrfarm pick
+# Run (N MWS если нет планов; + Critic 1 MWS/сцену + retry)
+kadrfarm run --run-dir .\output\autopilot_<id> --storyboard .\output\scripts\<id>\storyboard.json
 
-# Только transcript (0 MWS)
-kadrfarm transcript <video_id>
-
-# Только script (1 MWS)
-kadrfarm script <video_id>
-
-# Только run (N MWS если нет планов; 0 если всё в run.json)
-kadrfarm run --run-dir .\output\autopilot_<video_id> --storyboard .\output\scripts\<video_id>\storyboard.json
-
-# Review (0 MWS: accept/reject; 1+N MWS: edit)
-kadrfarm review .\output\autopilot_<video_id>
+# Review
+kadrfarm review .\output\autopilot_<id>
 kadrfarm review --list
 
-# Recalc — coercion без LLM (0 MWS) — после правок в scene_director.py
-kadrfarm recalc .\output\autopilot_<video_id>            # все сцены
-kadrfarm recalc .\output\autopilot_<video_id> --only s_006  # только одна
+# Recalc — coercion без LLM (0 MWS)
+kadrfarm recalc .\output\autopilot_<id>
+kadrfarm recalc .\output\autopilot_<id> --only s_006
+
+# Тесты
+python -m pytest tests\ -q                        # 55 passed
+python -m pytest tests\test_critic.py -v          # 9
+python -m pytest tests\test_ui_comic.py -v        # 10 (P1f)
+python -m pytest tests\test_ui_new.py -v          # 8 (P1e)
+python -m pytest tests\test_hyperframes_js.py -v  # 1 (JS SyntaxError)
+
+# Проверка промптов
+python -c "from kadrfarm.director.prompts import SCENE_SYSTEM_PROMPT; s=SCENE_SYSTEM_PROMPT; [print(k, ':', k in s) for k in ('browser_window','video_editor','desktop_screen','sound_bubble','panel_frame','character','kinetic')]"
+
+# Проверка Critic prompt (v3 + комикс-исключения)
+python -c "from kadrfarm.director.critic import CRITIC_SYSTEM_PROMPT; s=CRITIC_SYSTEM_PROMPT; [print(k, ':', k in s) for k in ('PLACEHOLDERS','character','sound_bubble','should_retry')]"
+
+# Preview P1f (комикс-элементы)
+python output\preview_p1f.py
+# → открыть output\p1f_preview.html в Chrome (Ctrl+F5 hard reload)
+
+# Contact sheet
+ffmpeg -y -i output\autopilot_<id>\final.mp4 `
+  -vf "fps=2,scale=240:-1,tile=10x14:padding=4:margin=4:color=0x101018" `
+  -frames:v 1 -update 1 output\autopilot_<id>\contact_sheet.png
+
+# Кадр из сцены
+ffmpeg -y -ss 4 -i output\autopilot_<id>\scenes\s_001\render\s_001.mp4 `
+  -frames:v 1 -update 1 output\autopilot_<id>\s_001_check.png
+
+# Проверка run.json
+python -c "import json; d=json.load(open(r'output\autopilot_<id>\run.json', encoding='utf-8')); sb=d['storyboard']; print('motif:', repr(sb.get('visual_motif'))); [print(s['scene_id'], s.get('archetype'), '|', s['title']) for s in sb['scenes']]"
+
+# Проверка events (shot.events!)
+python -c "import json; d=json.load(open(r'output\autopilot_<id>\run.json', encoding='utf-8')); [print(sid, [(e['action'], e.get('target_object_id'), e.get('start_ms')) for e in sh.get('events',[])]) for sid,v in d['scenes'].items() for sh in v['plan']['shots']]"
+
+# Проверка комикс-элементов и новых ui_kind в плане
+python -c "import json; d=json.load(open(r'output\autopilot_<id>\run.json', encoding='utf-8')); [print(sid, [(o.get('ui_kind') or o.get('role')) for sh in v['plan']['shots'] for o in sh['composition']['objects'] if o.get('ui_kind') in ('character','sound_bubble','panel_frame','browser_window','video_editor','desktop_screen') or o.get('role')=='kinetic']) for sid,v in d['scenes'].items()]"
+
+# Проверка Critic-файлов в recovery
+Get-ChildItem output\autopilot_<id>\recovery\scene_director\ -Filter "*critic*" | Select-Object Name
+
+# Проверка caption в HTML
+Select-String -Path "output\autopilot_<id>\scenes\s_001\render\hf_project\index.html" -Pattern "data-word-index='0'|backdrop-filter"
+
+# Ручной тест Critic на конкретной сцене (1 MWS)
+python -c "import json; from kadrfarm.llm.client import LLMClient; from kadrfarm.llm.schemas import Storyboard, SceneCompositionPlan; from kadrfarm.director.critic import critique_scene; d=json.load(open(r'output\autopilot_<id>\run.json', encoding='utf-8')); sb=Storyboard.model_validate(d['storyboard']); plan=SceneCompositionPlan.model_validate(d['scenes']['s_001']['plan']); llm=LLMClient(); r=critique_scene(llm, sb, 0, plan); print('score:', r.score, 'should_retry:', r.should_retry); [print(' ', it['severity'], '|', it['text']) for it in r.issues]"
 
 # История
 kadrfarm history list
 kadrfarm history list --status accepted
-kadrfarm history list --status pending
 kadrfarm history list --status produced
-kadrfarm history reset-rejected    # вернуть rejected_filter → pending
-kadrfarm history add --video-id X --title "..." --status accepted
-kadrfarm history forget <video_id>
-kadrfarm history check-duplicate "название"
-
-# Тесты
-python -m pytest tests\ -q           # 27 passed
-python -m pytest tests\test_schemas.py -v
-python -m pytest tests\test_p0_fixes.py -v
-python -m pytest tests\test_p1_archetypes.py -v
-
-# Проверка промптов
-python -c "from kadrfarm.director.prompts import SCENE_SYSTEM_PROMPT; print('length:', len(SCENE_SYSTEM_PROMPT)); [print(a, a in SCENE_SYSTEM_PROMPT) for a in ('FULLSCREEN','SPLIT','FLOW','RADIAL','primitive')]"
-
-# Contact sheet из final.mp4
-ffmpeg -y -i output\autopilot_<video_id>\final.mp4 `
-    -vf "fps=2,scale=240:-1,tile=10x14:padding=4:margin=4:color=0x101018" `
-    -frames:v 1 -update 1 output\autopilot_<video_id>\contact_sheet.png
-
-# Кадр из сцены
-ffmpeg -y -ss 3 -i output\autopilot_<video_id>\scenes\s_001\render\s_001.mp4 `
-    -frames:v 1 -update 1 output\autopilot_<video_id>\s_001_check.png
-
-# Проверка run.json (motif + archetypes)
-python -c "import json; d=json.load(open(r'output\autopilot_<video_id>\run.json', encoding='utf-8')); sb=d['storyboard']; print('motif:', sb.get('visual_motif')); [print(s['scene_id'], s.get('archetype')) for s in sb['scenes']]"
-
-# Проверка events (shot.events, НЕ composition.events!)
-python -c "import json; d=json.load(open(r'output\autopilot_<video_id>\run.json', encoding='utf-8')); [print(sid, [(e['action'], e.get('target_object_id'), e.get('start_ms')) for e in sh.get('events',[])]) for sid,v in d['scenes'].items() for sh in v['plan']['shots']]"
-
-# Проверка caption в HTML (word-by-word стартует с 0.100с, без backdrop-filter)
-Select-String -Path "output\autopilot_<video_id>\scenes\s_001\render\hf_project\index.html" -Pattern "data-word-index='0'|backdrop-filter"
-```
-
----
-
-## 9. Переменные .env (ключевые)
-
-```dotenv
+kadrfarm history reset-rejected
+9. Переменные .env (ключевые)
+dotenv
 LLM_PRIMARY_BASE_URL=https://gpt.mwsapis.ru/projects/project-alexsapan/openai/v1
 LLM_PRIMARY_API_KEY=<заполнено>
 LLM_PRIMARY_MODEL=video-farm-gemma-4-31b-test
@@ -460,15 +566,15 @@ LLM_SECONDARY_MODEL=qwen2.5:14b-instruct
 LLM_PRIMARY_TIMEOUT_SECONDS=1800
 LLM_SECONDARY_TIMEOUT_SECONDS=900
 SEMANTIC_VISUAL_PLANNER_PROVIDER=primary
-DIRECTOR_CRITIC_PROVIDER=primary
-KADR_STRICT_CRITIC=0
+DIRECTOR_CRITIC_PROVIDER=primary      # "primary" = Critic через MWS (creative_json); "none" = отключён
+KADR_STRICT_CRITIC=0                  # 0 = soft (accept even if recheck<0.7); 1 = raise
 TTS_ENGINE=kokoro
 TTS_LANGUAGE=ru
 TTS_SPEAKER=dima
 TTS_SPEED=1.0
 KOKORO_THREADS=2
-KADR_MUSIC_DIR=D:\KadrFarm\data\audio\music
-KADR_SFX_DIR=D:\KadrFarm\data\audio\sfx
+KADR_MUSIC_DIR=D:\KadrFarm\data\audio\music   # не используется (P2)
+KADR_SFX_DIR=D:\KadrFarm\data\audio\sfx       # не используется (P2)
 KADR_AUDIO_CACHE=data/audio/.cache
 KADR_MUSIC_LEVEL=0.16
 KADR_DUCK_DEPTH=0.75
@@ -481,46 +587,55 @@ VIDEO_FPS=25
 VIDEO_BITRATE=4500k
 VIDEO_GOP=50
 YOUTUBE_API_KEY=<заполнено>
-```
+YOUTUBE_API_KEY_2=<опционально>
+YOUTUBE_REGION=RU
+config.py: kadr_db_path, youtube_api_key, youtube_api_key_2, youtube_region, hyperframes_cmd="npx --yes hyperframes", hyperframes_format="mp4", director_critic_provider, kadr_strict_critic.
 
-Новые поля в `config.py`: `kadr_db_path: str = "_data/kadrfarm.db"`, `youtube_api_key`, `youtube_api_key_2`, `youtube_region="RU"`, `hyperframes_cmd="npx --yes hyperframes"`, `hyperframes_format="mp4"`. Свойства `db_path`, `root`, `data_dir`.
+10. Ссылки
+GitHub (текущий): https://github.com/PurusCode/KadrFarm_v2 (main, Private)
 
----
+Старый GitHub: https://github.com/PurusCode/KadrFarm (ветки feature/autonomous-video-engine-2, review/working-tree-20261214)
 
-## 10. Ссылки
+Старый проект локально: D:\my_projects\KadrFarm (Kokoro runtime, TTS, text normalization; junction data/)
 
-- Репозиторий: `https://github.com/PurusCode/KadrFarm` (ветка `feature/autonomous-video-engine-2` — базовая; `review/working-tree-20261214` — рабочая, откуда взят код; `main` — почти не используется).
-- Старый проект: `D:\my_projects\KadrFarm` (оттуда скопированы Kokoro-runtime, TTS-адаптер, text normalization; через junction подключён `data/`).
-- HyperFrames: v0.10.51 (npx).
-- Kokoro-ru: `zaakirio/kokoro-ru`, ревизия `d649c57`, голос `dima`, ONNX CPU.
-- YouTube Data API v3: ключ в `.env` (`YOUTUBE_API_KEY`, `YOUTUBE_API_KEY_2`).
+HyperFrames: v0.10.51 (npx)
 
----
+Kokoro-ru: zaakirio/kokoro-ru (d649c57), голос dima, ONNX CPU
 
-## 11. Следующее действие прямо сейчас
+YouTube Data API v3 — ключ в .env
+11. Следующее действие прямо сейчас
+Пользователь запустил 5-сценный ролик после Fix 1+2+3 — «результат уже лучше». Отдаёт ChatGPT на ревью.
 
-P1a подтверждён на wtYsma4H_ms (ChatGPT SkyDive, 55 сек). Fix 1–5 применены, ролик на review.
+Ждём:
 
-**Прямо сейчас:**
-1. `kadrfarm review .\output\autopilot_wtYsma4H_ms` → **O** (посмотреть глазами при желании) → **A** (accept).
-2. Прогнать 1–2 новые темы (`kadrfarm autopilot`) для проверки стабильности P1a. Ожидание: `motif` не пустой, archetypes чередуются, caption во всех сценах синхронен с речью.
-3. Если 2 темы подряд — ок → P1a стабилен → переходить к P1c (Layout QA + семантические проверки) и P1d (Director Critic).
-4. Если LLM снова проигнорит `visual_motif`/`archetype` → усилить промпт (повторить требование в user-message) или добавить fallback для `visual_motif` (напр. взять из `title`).
-5. P2 (музыка/SFX, фактчекинг, Task Scheduler) — после P1c.
+Ревью ChatGPT на 5-сценном ролике (pending)
 
-**Известные семантические огрехи LLM** (не блокеры): gauge=0.1 при «в десятки раз быстрее», stat_card без числа, motif_sphere пересекает center_ai в s_002. Все — в P1c.
+По результатам ревью — что ещё починить (стиль/семантика/сюжет)
 
----
+После ревью — возможные ветки:
 
-## 12. История проверок P1a (для контекста следующих диалогов)
+Accept — тема подходит, идём в P1d (multi-anchor speech sync)
 
-| Ролик | Что проверяли | Результат |
-|---|---|---|
-| WibWrLcy_30 (AI-очки Gentle Monster) | P1a до Fix 1–5 | ❌ `motif=''`, 7× FULLSCREEN, caption 2/7, лаг 1.5с → rejected |
-| wtYsma4H_ms (ChatGPT SkyDive) | P1a после Fix 1–5 | ✅ `motif='светящийся курсор-сфера'`, archetypes чередуются (FULLSCREEN→RADIAL→SPLIT→FLOW→FULLSCREEN→RADIAL→SPLIT), caption 7/7 синхронен, движение в каждой сцене |
+Reject + новый ролик — если есть конкретные баги
 
-Вывод: P1a работает при условии **Fix 1** (Script Writer prompt с правилами 10/11) + **Fix 2** (safety net). Если в следующем прогоне LLM снова выдаст `motif=''` или все `FULLSCREEN` — проверить, что промпт не откатился, и при необходимости усилить (повтор в user-message).
-```
+P1c — Layout QA (если ChatGPT снова укажет на семантику)
 
----
+Character v2 — если пользователь захочет больше эмоций/жестов
 
+Приоритет следующих задач (если всё ок):
+
+P1c (Layout QA) — 0 MWS, косметика
+
+P1d (multi-anchor speech sync) — большой, но качественный скачок
+
+P2 (музыка/SFX, Task Scheduler) — автоматизация
+
+12. История проверок
+Ролик	Что проверяли	Результат
+WibWrLcy_30	P1a до Fix 1–5	❌ rejected (motif='', 7×FULLSCREEN, caption 2/7, лаг 1.5с)
+wtYsma4H_ms	P1a после Fix 1–5	❌ rejected (стал лучше, но сцена/семантика слабая)
+q6PdVeLyAss	P1a Critic v1 (без координат)	❌ rejected (Critic ругал пустой phone, SD не мог выполнить feedback)
+Ul-U9UNQOuY	iOS 27.3, 2-сценный тест	❌ rejected (badge spelled, panel_frame overlap, слишком короткий)
+gDui2Yjezmo	Кризис NVIDIA, 63 сек, 7 сцен	✅ accepted (baseline, но стиль tech-schematic не понравился)
+5-сценный новый	Fix 1+2+3	pending review ChatGPT
+Вывод: P0 + P1a + P1e + P1f — работают. Стиль (комикс) введён. Ждём ChatGPT feedback на 5 сцен.

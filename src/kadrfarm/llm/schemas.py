@@ -66,10 +66,14 @@ class ShapeObject(BaseModel):
         "timeline", "clock", "calendar", "map_pin", "coin",
         "flow_node", "infographic_ring",
         "browser_window", "video_editor", "desktop_screen",
+        "sound_bubble", "panel_frame", "character",
     ]] = None
     subtitle: Optional[str] = None
     icon: Optional[str] = None
     state: Optional[Literal["on", "off"]] = None
+    emotion: Optional[Literal[
+        "neutral", "happy", "surprised", "worried", "scared"
+    ]] = None
     value: Optional[float] = None
     values: Optional[list[float]] = None
     items: Optional[list[str]] = None
@@ -88,7 +92,7 @@ class TextObject(BaseModel):
     object_id: str
     kind: Literal["text"] = "text"
     content: TextContent
-    role: Literal["headline", "caption", "label", "badge", "title"] = "caption"
+    role: Literal["headline", "caption", "label", "badge", "title", "kinetic"] = "caption"
     x: float = 0.0
     y: float = 0.0
     width: float = 400.0
@@ -216,7 +220,7 @@ class StoryboardScene(BaseModel):
     scene_id: str
     title: str
     goal: str
-    target_duration_ms: int = Field(default=6000, ge=1000)
+    target_duration_ms: int = Field(default=10000, ge=1000)
     narration: Optional[str] = None
     key_points: list[str] = Field(default_factory=list)
     visual_hint: Optional[str] = None

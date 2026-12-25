@@ -742,6 +742,80 @@ html, body {
   font-size: 14px; font-weight: 700; color: #eef4ff;
   font-family: 'Consolas','Courier New',monospace; flex-shrink: 0;
 }
+/* === P1f Comic style === */
+.kf-ui-sound {
+  border: 5px solid #050a15;
+  border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+  display: flex; align-items: center; justify-content: center;
+  transform: rotate(-4deg);
+  box-shadow: 5px 5px 0 rgba(0,0,0,.65);
+  overflow: hidden;
+  padding: 8px 22px;
+}
+.kf-ui-sound .sound-text {
+  font-weight: 900; color: #050a15;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.25);
+}
+
+.kf-ui-panel-frame {
+  background: rgba(8,16,34,.92);
+  border: 8px solid #050a15;
+  border-radius: 6px;
+  box-shadow: 6px 6px 0 rgba(0,0,0,.65);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-start;
+  padding: 14px 22px 18px 22px;
+  overflow: hidden;
+}
+.kf-ui-panel-frame .panel-frame-label {
+  font-size: 28px; font-weight: 900; color: #eef4ff;
+  text-align: center; line-height: 1.15;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; word-break: normal; overflow-wrap: break-word;
+  max-width: 100%;
+  text-shadow: 0 2px 8px rgba(0,0,0,.6);
+}
+.kf-ui-panel-frame .panel-frame-subtitle {
+  font-size: 18px; font-weight: 600; color: #8ba0ba;
+  margin-top: 10px; text-align: center; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; max-width: 100%;
+}
+
+.kf-ui-character {
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+.kf-ui-character svg {
+  width: 100%; height: 100%; overflow: visible;
+}
+.kf-ui-character .character-label {
+  position: absolute;
+  bottom: -26px; left: 50%; transform: translateX(-50%);
+  font-size: 16px; font-weight: 700; color: #eef4ff;
+  background: rgba(8,16,34,.92);
+  padding: 4px 12px; border-radius: 999px;
+  border: 1px solid rgba(100,180,255,.35);
+  white-space: nowrap;
+  max-width: 140%;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+.kf-text.kinetic {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 6px #050a15;
+  paint-order: stroke fill;
+  transform: rotate(-3deg);
+  text-shadow: none;
+  line-height: 1.05;
+}
 /* === Low-level primitives === */
 .kf-prim { position: absolute; }
 .kf-prim-svg {
@@ -828,8 +902,14 @@ def _obj_center(obj):
 
 
 def _is_bg_rect(obj):
-    return (isinstance(obj, ShapeObject) and obj.shape_type == "rect"
-            and obj.width * obj.height >= FRAME_AREA * 0.5)
+    if not isinstance(obj, ShapeObject):
+        return False
+    if obj.shape_type == "rect" and obj.width * obj.height >= FRAME_AREA * 0.5:
+        return True
+    # P1f: panel_frame — контейнер для вложенных объектов → всегда на задний план
+    if obj.shape_type == "ui" and obj.ui_kind == "panel_frame":
+        return True
+    return False
 
 
 def _is_connector(obj):
@@ -1508,6 +1588,111 @@ def _ui_desktop_screen(obj: ShapeObject) -> str:
         f'</div>'
     )
 
+def _ui_sound_bubble(obj: ShapeObject) -> str:
+    text_raw = str(obj.label or "БАХ!")
+    text = _esc(text_raw)
+    color = obj.color or "#ffdd55"
+    w = float(obj.width or 240)
+    n = max(1, len(text_raw))
+    fs = int(max(28, min(72, w / n * 0.9)))
+    return (
+        f'<div class="kf-ui kf-ui-sound" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;'
+        f'background:{color};">'
+        f'<div class="sound-text" style="font-size:{fs}px;">{text}</div>'
+        f'</div>'
+    )
+
+
+def _ui_panel_frame(obj: ShapeObject) -> str:
+    label = _esc(obj.label or "")
+    subtitle = _esc(obj.subtitle or "")
+    return (
+        f'<div class="kf-ui kf-ui-panel-frame" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
+        + (f'<div class="panel-frame-label">{label}</div>' if label else "")
+        + (f'<div class="panel-frame-subtitle">{subtitle}</div>' if subtitle else "")
+        + f'</div>'
+    )
+
+
+def _ui_character(obj: ShapeObject) -> str:
+    emotion = (obj.emotion or "neutral").lower()
+    if emotion not in ("neutral", "happy", "surprised", "worried", "scared"):
+        emotion = "neutral"
+    label = _esc(obj.label or "")
+    head_color = obj.color or "#ffdd55"
+    shirt_color = "#4aa8ff"
+    outline = "#050a15"
+
+    eye_l_x, eye_l_y = 40, 42
+    eye_r_x, eye_r_y = 60, 42
+
+    if emotion in ("surprised", "scared"):
+        eye_r = 6
+    elif emotion == "worried":
+        eye_r = 3.5
+    else:
+        eye_r = 3
+
+    eyes = (
+        f'<circle cx="{eye_l_x}" cy="{eye_l_y}" r="{eye_r}" fill="{outline}"/>'
+        f'<circle cx="{eye_r_x}" cy="{eye_r_y}" r="{eye_r}" fill="{outline}"/>'
+    )
+
+    if emotion == "happy":
+        eyebrows = (
+            f'<path d="M 33 32 Q 40 26 47 32" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M 53 32 Q 60 26 67 32" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        mouth = f'<path d="M 38 56 Q 50 68 62 56" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+    elif emotion == "surprised":
+        eyebrows = (
+            f'<path d="M 33 26 Q 40 20 47 26" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M 53 26 Q 60 20 67 26" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        mouth = f'<ellipse cx="50" cy="62" rx="7" ry="9" fill="{outline}"/>'
+    elif emotion == "worried":
+        eyebrows = (
+            f'<path d="M 33 34 L 47 30" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M 53 30 L 67 34" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        mouth = f'<path d="M 42 60 Q 50 55 58 60" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+    elif emotion == "scared":
+        eyebrows = (
+            f'<path d="M 33 26 Q 40 22 47 28" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M 53 28 Q 60 22 67 26" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        mouth = (
+            f'<ellipse cx="50" cy="64" rx="9" ry="10" fill="{outline}"/>'
+            f'<path d="M 43 60 L 57 60" stroke="#eef4ff" stroke-width="2"/>'
+        )
+    else:  # neutral
+        eyebrows = (
+            f'<path d="M 34 33 L 46 33" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M 54 33 L 66 33" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        mouth = f'<path d="M 42 58 L 58 58" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+
+    svg = (
+        f'<svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
+        f'<rect x="30" y="86" width="40" height="52" rx="10" fill="{shirt_color}" stroke="{outline}" stroke-width="3"/>'
+        f'<rect x="45" y="72" width="10" height="12" fill="{head_color}" stroke="{outline}" stroke-width="2"/>'
+        f'<circle cx="50" cy="45" r="30" fill="{head_color}" stroke="{outline}" stroke-width="3"/>'
+        + eyebrows + eyes + mouth
+        + f'</svg>'
+    )
+    label_html = f'<div class="character-label">{label}</div>' if label else ""
+    return (
+        f'<div class="kf-ui kf-ui-character" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
+        f'{svg}{label_html}'
+        f'</div>'
+    )
+
 _UI_RENDERERS = {
     "phone": _ui_phone,
     "laptop": _ui_laptop,
@@ -1539,6 +1724,9 @@ _UI_RENDERERS = {
     "browser_window": _ui_browser_window,
     "video_editor": _ui_video_editor,
     "desktop_screen": _ui_desktop_screen,
+    "sound_bubble": _ui_sound_bubble,
+    "panel_frame": _ui_panel_frame,
+    "character": _ui_character,
 }
 
 
@@ -1660,6 +1848,9 @@ def _text_div(obj):
     text = str(obj.content.text or "")
     size = int(obj.font_size or 48)
     role = obj.role
+    # P1f: kinetic default — крупный, жёлтый
+    if role == "kinetic" and size <= 60:
+        size = 96
     # авто-уменьшение для длинных caption/badge — иначе вылезает за границы карточки
     if role in ("caption", "badge", None):
         n = len(text)
@@ -1670,11 +1861,15 @@ def _text_div(obj):
         elif n > 70:
             size = min(size, 40)
     color = obj.color or TOKENS["text"]
+    if role == "kinetic" and not obj.color:
+        color = "#ffdd55"
     # если цвет слишком тёмный — на тёмном фоне не виден, форсим светлый
     if _is_dark_color(color):
         color = "#eef4ff"
     if role in ("headline", "title"):
         cls = "kf-text headline"
+    elif role == "kinetic":
+        cls = "kf-text kinetic"
     elif role == "label":
         cls = "kf-text label-pill"
     elif role == "badge":
