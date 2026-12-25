@@ -1,0 +1,395 @@
+from __future__ import annotations
+
+import json
+import logging
+import re as _re
+from pathlib import Path
+
+from ..history.db import HistoryDB
+from ..llm.client import LLMClient
+from ..llm.schemas import Storyboard
+
+log = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """Ты — Script Writer в конвейере KadrFarm.
+Тебе дают транскрипт популярного иностранного видео и «угол», под которым
+мы делаем СВОЁ русское объясняющее видео.
+
+ЗАДАЧА: написать storyboard НА РУССКОМ языке для короткого explainer-ролика
+(60–90 сек). НЕ переводить оригинал, а сделать СВОЙ ролик:
+
+- Структура — своя. Не копируй порядок оригинала, не переводи абзацы.
+- Угол — из поля angle_ru. Он определяет акценты, группировку и примеры.
+- Факты — только те, что есть в транскрипте. НЕ выдумывай новых цифр,
+  дат, названий. Если чего-то нет в транскрипте — не пиши об этом.
+- Аудитория — русскоязычный пользователь. Если в оригинале есть
+  локальные для другой страны детали — опусти или упрости, но не выдумывай.
+
+ФОРМАТ ОТВЕТА — JSON Storyboard, БЕЗ markdown:
+
+{
+  "title": "Заголовок ролика на русском (до 60 символов)",
+  "scenes": [
+    {
+      "scene_id": "s_001",
+      "title": "Короткий заголовок сцены (2–5 слов)",
+      "goal": "Что зритель поймёт",
+      "archetype": "FULLSCREEN",
+      "target_duration_ms": 8000,
+      "narration": "Текст диктора Dima: 12–22 слова, живая речь. Без цифр, %, латиницы.",
+      "key_points": ["2–3 подписи на экране, 2–5 слов, без цифр"],
+      "visual_hint": "Что нарисовать: конкретные объекты, подписи, стрелки, цвета, UI-примитивы."
+    }
+  ]
+}
+
+ПРАВИЛА:
+
+1. КОЛИЧЕСТВО СЦЕН — НА ТВОЁ УСМОТРЕНИЕ.
+   Простая тема → 4–5 сцен. Средняя → 5–7. Сложная → 8–10. Не жёстко 6.
+
+2. СЦЕНА-ХУК (s_001). Вопрос или интрига, только обстановка.
+   В visual_hint не упоминай понятия, которые будут объясняться дальше.
+   archetype для хука — FULLSCREEN (один крупный образ-загадка).
+
+3. ФИНАЛЬНАЯ СЦЕНА. Заголовок — УТВЕРЖДЕНИЕ («Поэтому …», «Значит, …»),
+   не вопрос. В narration — прямой ответ на вопрос хука.
+   Визуально — ДВЕ ПАНЕЛИ КОНТРАСТА (левая/правая). archetype — SPLIT.
+
+4. NARRATION. 12–22 слова, живая речь, без цифр, %, формул, английских слов.
+   Если очень нужно число — пиши словами («в два раза», «пять функций»).
+
+5. KEY_POINTS. 2–3 подписи по 2–5 слов. Без цифр.
+
+6. VISUAL_HINT. Конкретные фигуры и подписи. Для техно-тем —
+   UI-примитивы: phone, icon, card, toggle, icon_grid, progress, gauge,
+   chart_line, chart_bars, stat_card, badge, list_row, chat_bubble, search_bar.
+   Для физики/науки — circle, atom, wave, molecule, dna, arrow.
+   Для времени/места/денег — timeline, clock, calendar, map_pin, coin.
+   (Полный каталог — в SYSTEM_PROMPT Scene Director, здесь не повторяю.)
+
+7. ORTHOGRAPHY. Частицы -нибудь, -то, -либо — через дефис.
+
+8. ТОЛЬКО ФАКТЫ ИЗ ТРАНСКРИПТА. Ничего не выдумывай. Если в транскрипте
+   нет конкретной детали — не пиши её.
+
+9. ЯЗЫК — русский. Никаких английских слов (кроме неизбежных названий
+   вроде iOS, ChatGPT — их можно).
+
+10. ARCHETYPE (поле каждой сцены). Композиционный архетип сцены —
+    выбери ОДИН из 4:
+    - FULLSCREEN — один крупный объект в центре кадра. Для хука,
+      ключевой идеи, финала-утверждения, «одного сильного образа».
+    - SPLIT — две панели контраста (левая/правая). Для сравнения
+      «было/стало», «A vs B», «проблема/решение», финала (правило 3).
+    - FLOW — цепочка из 3–4 узлов со стрелками. Для процессов, шагов,
+      «как это работает», «сигнал проходит путь».
+    - RADIAL — центр + 3–5 сателлитов вокруг. Для «много аспектов
+      одного», «список возможностей», «экосистема», «функции вокруг
+      пользователя».
+
+    ПРАВИЛО РАЗНООБРАЗИЯ:
+    - Не более 2 сцен подряд с одинаковым archetype.
+    - Минимум 2 разных archetype за ролик (если сцен ≥ 4).
+    - Финальная сцена — всегда SPLIT (см. правило 3).
+    - Типичная схема для 6–7 сцен:
+      FULLSCREEN → SPLIT → FLOW → RADIAL → FULLSCREEN → FLOW → SPLIT.
+
+11. НАЗВАНИЯ БРЕНДОВ И ПРОДУКТОВ — КРИТИЧНО.
+    Если в транскрипте, теме (topic_ru), угле (angle_ru) или обосновании
+    (rationale) встречается название продукта, сервиса, компании или
+    платформы — используй ОРИГИНАЛЬНОЕ ЛАТИНСКОЕ написание в:
+      - title,
+      - key_points,
+      - visual_hint.
+    НЕ транслитерируй не-латинские названия (корейские, китайские,
+    японские, хинди и т.п.) без необходимости.
+
+    Примеры правильных названий:
+    - ChatGPT (НЕ «ЧатГПТ», НЕ «Чат ДжиПиТи»)
+    - OpenAI (НЕ «ОпенЭАй»)
+    - iPhone (НЕ «Айфон»)
+    - iOS, Windows, Google, YouTube, Slack, Excel, Photoshop — латиницей.
+
+    В narration (текст для TTS) — кириллица допустима для правильного
+    произношения. Но если латинское название в narration — Kokoro Dima
+    обычно справляется (ChatGPT → «Чат-Джи-Пи-Ти» и т.п.).
+
+    ЕСЛИ НАЗВАНИЕ НЕЗНАКОМОЕ И НЕ-ЛАТИНСКОЕ (например, корейское ASR
+    выдало «스카이라이», что не совпадает с известным брендом):
+    - НЕ выдумывай «красивое» английское написание (SkyLive, SkyDive,
+      SkyDrive — это три разных варианта, и только один правильный).
+    - Используй форму из транскрипта (транслит в кавычках) с пометкой
+      «[?]» в narration, например: 'Это SkyLai [?] от OpenAI.'
+    - Так человек увидит [?] перед TTS и проверит реальное название.
+    - Если название уже есть в topic_ru / angle_ru / rationale — доверяй
+      им (это источник более высокого приоритета).
+
+    ЕСЛИ СОМНЕВАЕШЬСЯ — пометь [?] и оставь транслит. Лучше явный сигнал
+    для человека, чем уверенная ошибка в эфире.
+
+Проверь все 11 пунктов перед ответом.
+"""
+
+
+def _build_user_prompt(
+    *,
+    transcript_text: str,
+    topic_ru: str,
+    angle_ru: str,
+    rationale: str,
+    original_title: str,
+) -> str:
+    lines = [
+        f"Оригинальное видео: {original_title!r}",
+        f"Наша тема (topic_ru): {topic_ru}",
+        f"Наш угол (angle_ru): {angle_ru}",
+        f"Почему выбрали (rationale): {rationale}",
+        "",
+        "ТРАНСКРИПТ ОРИГИНАЛА (источник фактов):",
+        "---",
+        transcript_text,
+        "---",
+        "",
+        "Напиши СВОЙ storyboard на русском с углом angle_ru. "
+        "Не переводи оригинал — сделай свой ролик. Только JSON.",
+    ]
+    return "\n".join(lines)
+
+
+def _extract_brand_names(storyboard: Storyboard) -> list[str]:
+    """P0.3: эвристика — собирает возможные имена брендов из storyboard.
+    Ищет: Latin tokens (ChatGPT, OpenAI, iOS), смешанные кириллические
+    (СкайЛайв — внутренняя заглавная), слова с [?] (сигнал от LLM).
+    Возвращает отсортированный уникальный список для показа пользователю.
+    """
+    names: set[str] = set()
+
+    def _scan(text: str | None) -> None:
+        if not text:
+            return
+        # Latin words 3+ chars, capital start
+        for m in _re.findall(r"\b[A-Za-z][a-zA-Z0-9]{2,}\b", text):
+            names.add(m)
+        # Смешанная кириллица с внутренней заглавной (СкайЛайв, МегаФон)
+        for m in _re.findall(r"\b[А-ЯЁ][а-яё]+[А-ЯЁ][а-яё]+\b", text):
+            names.add(m)
+        # Слова с [?] — LLM сам пометил
+        for m in _re.findall(r"\b([A-Za-zА-Яа-яЁё][\w-]+)\s*\[\?\]", text):
+            names.add(m + " [?]")
+
+    _scan(storyboard.title)
+    for sc in storyboard.scenes:
+        _scan(sc.title)
+        _scan(sc.narration)
+        for kp in sc.key_points:
+            _scan(kp)
+        _scan(sc.visual_hint)
+    # Отфильтровать слишком короткие и стоп-слова
+    _stop = {"и", "в", "не", "на", "по", "за", "из", "от", "до", "это", "как",
+             "что", "где", "кто", "так", "уже", "вот", "все", "тот", "вам"}
+    return sorted(n for n in names if n.lower() not in _stop)
+
+
+def write_script(
+    llm: LLMClient,
+    db: HistoryDB,
+    video_id: str,
+    *,
+    transcripts_dir: Path,
+    scripts_dir: Path,
+    max_attempts: int = 2,
+) -> dict:
+    """Прочитать транскрипт + picked из БД → написать storyboard на русском."""
+    video = db.get_video(video_id)
+    if not video:
+        raise RuntimeError(f"video_id={video_id!r} не найден в БД")
+    if not video.get("picked_topic_ru"):
+        raise RuntimeError(
+            f"video_id={video_id!r} не был выбран Picker'ом "
+            f"(status={video.get('status')!r}). Сначала: kadrfarm pick"
+        )
+    topic_ru = video["picked_topic_ru"]
+    angle_ru = video.get("picked_angle_ru") or ""
+    rationale = video.get("picked_rationale") or ""
+    original_title = video.get("title") or ""
+
+    t_path = transcripts_dir / f"{video_id}.json"
+    if not t_path.is_file():
+        raise RuntimeError(
+            f"Транскрипт не найден: {t_path}. Сначала: kadrfarm transcript {video_id}"
+        )
+    transcript = json.loads(t_path.read_text(encoding="utf-8"))
+    transcript_text = transcript.get("text") or ""
+    if len(transcript_text) < 200:
+        raise RuntimeError(
+            f"Транскрипт слишком короткий ({len(transcript_text)} символов) — не годится"
+        )
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": _build_user_prompt(
+            transcript_text=transcript_text,
+            topic_ru=topic_ru,
+            angle_ru=angle_ru,
+            rationale=rationale,
+            original_title=original_title,
+        )},
+    ]
+
+    last_err = None
+    data = None
+    for attempt in range(1, max_attempts + 1):
+        data = llm.creative_json(messages)
+        if not isinstance(data, dict):
+            last_err = RuntimeError(f"unexpected type: {type(data)}")
+            log.warning("script attempt %d: %s", attempt, last_err)
+            continue
+        data.setdefault("title", topic_ru[:60])
+        if not isinstance(data.get("scenes"), list):
+            last_err = RuntimeError("no scenes list")
+            messages.append({"role": "assistant", "content": json.dumps(data, ensure_ascii=False)})
+            messages.append({"role": "user", "content": "Нет поля scenes. Верни JSON заново."})
+            continue
+        for i, sc in enumerate(data["scenes"], start=1):
+            if not isinstance(sc, dict):
+                continue
+            sc.setdefault("scene_id", f"s_{i:03d}")
+            sc.setdefault("title", f"Сцена {i}")
+            sc.setdefault("goal", sc.get("title", ""))
+            sc.setdefault("target_duration_ms", 6000)
+            if not sc.get("narration"):
+                sc["narration"] = sc.get("goal") or sc.get("title") or ""
+            if not isinstance(sc.get("key_points"), list):
+                sc["key_points"] = []
+            sc.setdefault("visual_hint", "")
+        try:
+            storyboard = Storyboard.model_validate(data)
+        except Exception as exc:
+            last_err = exc
+            log.warning("script attempt %d validation: %s", attempt, exc)
+            messages.append({"role": "assistant", "content": json.dumps(data, ensure_ascii=False)})
+            messages.append({"role": "user", "content":
+                f"Ответ не прошёл валидацию: {exc}. Исправь и верни JSON заново."})
+            continue
+        break
+    else:
+        raise RuntimeError(f"script writer failed after {max_attempts} attempts: {last_err}")
+
+    out_dir = scripts_dir / video_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "storyboard.json"
+    path.write_text(
+        storyboard.model_dump_json(indent=2),
+        encoding="utf-8",
+    )
+
+    db.update_run(0, {}) if False else None
+    db.set_video_status(
+        video_id,
+        video.get("status") or "picked",
+        notes=f"storyboard saved: {path.name}, scenes={len(storyboard.scenes)}",
+    )
+
+    log.info(
+        "script: saved %s, scenes=%d, title=%r",
+        path, len(storyboard.scenes), storyboard.title,
+    )
+
+    # P0.3: показать пользователю список возможных брендов для проверки перед TTS
+    _brands = _extract_brand_names(storyboard)
+    if _brands:
+        log.warning(
+            "P0.3: PRODUCT/BRAND NAMES to verify before `run`: %s",
+            ", ".join(_brands),
+        )
+        print(
+            "\n⚠️  P0.3: проверь названия брендов перед `kadrfarm run`:\n"
+            f"    {', '.join(_brands)}\n"
+            "    Если что-то написано неверно — правь storyboard.json вручную\n"
+            "    или `kadrfarm script` не запускай `run` пока не проверил.\n"
+        )
+
+    return {
+        "video_id": video_id,
+        "storyboard": storyboard.model_dump(mode="json"),
+        "storyboard_path": str(path),
+    }
+
+
+EDIT_SYSTEM_PROMPT = """Ты — Script Editor. Тебе дают текущий storyboard и запрос человека на правку.
+
+ПРАВИЛА:
+1. Верни ПОЛНЫЙ storyboard целиком (не diff, не патч).
+2. Сохрани всё, что человек НЕ просил менять: сцены, тексты, порядок.
+3. Измени только то, на что указал человек.
+4. Формат — тот же JSON Storyboard: {"title": "...", "scenes": [...]}.
+5. Каждая сцена: scene_id, title, goal, target_duration_ms, narration, key_points, visual_hint.
+6. Если правка про визуал — правь только visual_hint (и key_points при необходимости).
+   narration и title НЕ трогай.
+7. Если правка про текст — правь narration / title / key_points.
+8. Если человек просит добавить сцену — добавь новую сцену, переиндексируй scene_id.
+9. Если просит удалить — убери сцену, переиндексируй scene_id (s_001, s_002, ...).
+10. Если непонятно — не выдумывай, оставь как есть.
+
+Формат ответа — только JSON, без markdown."""
+
+
+def edit_script(
+    llm: LLMClient,
+    video_id: str,
+    human_prompt: str,
+    *,
+    scripts_dir: Path,
+) -> dict:
+    sb_path = scripts_dir / video_id / "storyboard.json"
+    if not sb_path.is_file():
+        raise RuntimeError(f"Storyboard не найден: {sb_path}")
+
+    current = json.loads(sb_path.read_text(encoding="utf-8"))
+
+    messages = [
+        {"role": "system", "content": EDIT_SYSTEM_PROMPT},
+        {"role": "user", "content": (
+            "ТЕКУЩИЙ STORYBOARD:\n"
+            + json.dumps(current, ensure_ascii=False, indent=2)
+            + "\n\nЗАПРОС ЧЕЛОВЕКА:\n"
+            + human_prompt
+            + "\n\nВерни полный обновлённый storyboard (только JSON)."
+        )},
+    ]
+
+    data = llm.creative_json(messages)
+    if not isinstance(data, dict) or not isinstance(data.get("scenes"), list):
+        raise RuntimeError(
+            f"edit_script: некорректный ответ LLM (type={type(data).__name__})"
+        )
+
+    data.setdefault("title", current.get("title", "Видео"))
+    scenes = data["scenes"]
+    for i, sc in enumerate(scenes, start=1):
+        if not isinstance(sc, dict):
+            continue
+        sc.setdefault("scene_id", f"s_{i:03d}")
+        sc.setdefault("title", f"Сцена {i}")
+        sc.setdefault("goal", sc.get("title", ""))
+        sc.setdefault("target_duration_ms", 6000)
+        if not sc.get("narration"):
+            sc["narration"] = sc.get("goal") or sc.get("title") or ""
+        if not isinstance(sc.get("key_points"), list):
+            sc["key_points"] = []
+        sc.setdefault("visual_hint", "")
+
+    storyboard = Storyboard.model_validate(data)
+
+    backups = sorted((scripts_dir / video_id).glob("storyboard.bak_*.json"))
+    n = len(backups) + 1
+    backup_path = scripts_dir / video_id / f"storyboard.bak_{n}.json"
+    backup_path.write_text(sb_path.read_text(encoding="utf-8"), encoding="utf-8")
+    sb_path.write_text(storyboard.model_dump_json(indent=2), encoding="utf-8")
+
+    return {
+        "storyboard": storyboard.model_dump(mode="json"),
+        "path": str(sb_path),
+        "backup": str(backup_path),
+    }
