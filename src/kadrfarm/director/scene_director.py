@@ -433,6 +433,99 @@ def _coerce_shot(shot, index: int) -> dict:
                             break
                     if not conflict:
                         break            
+        # A2 (P0-fix): external objects overlapping panel_frame LABEL zone (top 90px)
+        # Move external object UP (if space), else DOWN
+        _panel_frames_a2 = [
+            o for o in comp["objects"]
+            if isinstance(o, dict)
+            and o.get("shape_type") == "ui"
+            and o.get("ui_kind") == "panel_frame"
+        ]
+        for _pf in _panel_frames_a2:
+            try:
+                _px = float(_pf.get("x", 0) or 0)
+                _py = float(_pf.get("y", 0) or 0)
+                _pw = float(_pf.get("width", 0) or 0)
+                _ph = float(_pf.get("height", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            _label_bbox = (_px, _py, _px + _pw, _py + 90)
+            for _obj in comp["objects"]:
+                if _obj is _pf or not isinstance(_obj, dict):
+                    continue
+                try:
+                    _ox = float(_obj.get("x", 0) or 0)
+                    _oy = float(_obj.get("y", 0) or 0)
+                    _ow = float(_obj.get("width", 0) or 0)
+                    _oh = float(_obj.get("height", 0) or 0)
+                except (TypeError, ValueError):
+                    continue
+                # skip children of this panel_frame (bbox inside panel)
+                if (_ox >= _px and _ox + _ow <= _px + _pw
+                        and _oy >= _py and _oy + _oh <= _py + _ph):
+                    continue
+                if _overlap_ratio((_ox, _oy, _ox + _ow, _oy + _oh), _label_bbox) > 0.15:
+                    # try move UP (above panel)
+                    _new_y = _py - _oh - 20
+                    if _new_y >= 80:
+                        _obj["y"] = round(_new_y, 1)
+                        continue
+                    # try move DOWN (below panel)
+                    _new_y = _py + _ph + 20
+                    if _new_y + _oh <= 980:
+                        _obj["y"] = round(_new_y, 1)
+
+        # A3 (P0-fix): character must not overlap narration_box (text priority)
+        _narration_boxes_a3 = [
+            o for o in comp["objects"]
+            if isinstance(o, dict)
+            and o.get("shape_type") == "ui"
+            and o.get("ui_kind") == "narration_box"
+        ]
+        _characters_a3 = [
+            o for o in comp["objects"]
+            if isinstance(o, dict)
+            and o.get("shape_type") == "ui"
+            and o.get("ui_kind") == "character"
+        ]
+        for _ch in _characters_a3:
+            try:
+                _cx = float(_ch.get("x", 0) or 0)
+                _cy = float(_ch.get("y", 0) or 0)
+                _cw = float(_ch.get("width", 0) or 0)
+                _chh = float(_ch.get("height", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            _ch_bbox = (_cx, _cy, _cx + _cw, _cy + _chh)
+            for _nb in _narration_boxes_a3:
+                try:
+                    _nx = float(_nb.get("x", 0) or 0)
+                    _ny = float(_nb.get("y", 0) or 0)
+                    _nw = float(_nb.get("width", 0) or 0)
+                    _nh = float(_nb.get("height", 0) or 0)
+                except (TypeError, ValueError):
+                    continue
+                _nb_bbox = (_nx, _ny, _nx + _nw, _ny + _nh)
+                if _overlap_ratio(_ch_bbox, _nb_bbox) > 0.10:
+                    # try move LEFT of narration_box
+                    _new_x = _nx - _cw - 20
+                    if _new_x >= 80:
+                        _ch["x"] = round(_new_x, 1)
+                        _ch_bbox = (_new_x, _cy, _new_x + _cw, _cy + _chh)
+                        continue
+                    # try RIGHT
+                    _new_x = _nx + _nw + 20
+                    if _new_x + _cw <= 1840:
+                        _ch["x"] = round(_new_x, 1)
+                        _ch_bbox = (_new_x, _cy, _new_x + _cw, _cy + _chh)
+                        continue
+                    # try UP
+                    _new_y = _ny - _chh - 20
+                    if _new_y >= 80:
+                        _ch["y"] = round(_new_y, 1)
+                        _ch_bbox = (_cx, _new_y, _cx + _cw, _new_y + _chh)
+                        continue
+                                            
     if isinstance(shot.get("events"), list):
         shot["events"] = [_coerce_event(e, j, index) for j, e in enumerate(shot["events"])]
         # P0.2: валидация — события не должны выходить за shot.duration_ms.

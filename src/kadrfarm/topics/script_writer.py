@@ -8,6 +8,7 @@ from pathlib import Path
 from ..history.db import HistoryDB
 from ..llm.client import LLMClient
 from ..llm.schemas import Storyboard
+from .enrich import enrich, format_enrich_context
 
 log = logging.getLogger(__name__)
 
@@ -91,11 +92,23 @@ SYSTEM_PROMPT = """Ты — Script Writer в конвейере KadrFarm.
    Для физики/науки — circle, atom, wave, molecule, dna, arrow.
    Для времени/места/денег — timeline, clock, calendar, map_pin, coin.
    (Полный каталог — в SYSTEM_PROMPT Scene Director, здесь не повторяю.)
+   Если visual_hint про файлы/папки/список — в key_points используй
+   КОРОТКИЕ имена: "Отчёт.pdf", "Фото.jpg", "Смета.xlsx" (не "Документ_1_final.pdf").
 
 7. ORTHOGRAPHY. Частицы -нибудь, -то, -либо — через дефис.
 
-8. ТОЛЬКО ФАКТЫ ИЗ ТРАНСКРИПТА. Ничего не выдумывай. Если в транскрипте
-   нет конкретной детали — не пиши её.
+8. ТОЛЬКО ФАКТЫ ИЗ ТРАНСКРИПТА. Ничего не выдумывай.
+   Если в транскрипте нет конкретной детали — не пиши её.
+
+   ⚠️ ОСОБЕННО СТРОГО ПРО ЧИСЛА И ДЕТАЛИ:
+   - Числа (проценты «70%», «90°», «раз в сутки», «десятки», «за секунду»,
+     «в десять раз») пиши ТОЛЬКО если это ЯВНО сказано в транскрипте.
+     Если транскрипт говорит «есть ограничения» — пиши «есть ограничения»,
+     а НЕ «70% квота» или «обновление раз в сутки».
+   - НЕ усиливай: «быстро» ≠ «мгновенно», «много» ≠ «сотни»,
+     «есть» ≠ «у всех».
+   - Если сомневаешься — ПРОПУСТИ. Лучше 5 точных фактов,
+     чем 10 с 3 выдуманными.
 
 9. ЯЗЫК — русский. Никаких английских слов (кроме неизбежных названий
    вроде iOS, ChatGPT — их можно).
@@ -164,7 +177,61 @@ SYSTEM_PROMPT = """Ты — Script Writer в конвейере KadrFarm.
     - правильно в key_points: "iOS 27.3", "Siri AI", "HealthCare"
     - неправильно: "эс двадцать семь точка три", "ОС двадцать семь"
 
-Проверь все 11 пунктов перед ответом.
+12. ТЕРМИНЫ БРЕНДОВ НЕ ПЕРЕВОДИТЬ.
+    Health Age, Face ID, Siri AI, Apple Intelligence, Live Text, Duo,
+    OpenAI, ChatGPT, ChatGPT SkyDive — используй ТОЧНО как в транскрипте.
+
+    НЕ переводи:
+    - «Health Age» ≠ «биологический возраст» (это wellness-показатель,
+      не клинический)
+    - «Siri AI» ≠ «голосовой помощник Apple»
+    - «Apple Intelligence» ≠ «искусственный интеллект Apple»
+
+    В narration (текст для TTS) кириллица для произношения допустима:
+    «Хэлс Эйдж», «Фейс АйДи», «Сири ЭйАй».
+    НО в title / key_points / visual_hint — оригинал (латиница):
+    Health Age, Face ID, Siri AI, Apple Intelligence.
+    Это требование (аналогично правилу 11 про бренды).
+
+13. ДОСТУПНОСТЬ ФУНКЦИИ (если упоминается в транскрипте).
+    Если транскрипт упоминает что функция доступна НЕ везде (языки,
+    регионы, требования к устройству) — включи это отдельной сценой
+    или в финальный вывод. Примеры:
+    - «Siri AI не поддерживает русский язык»
+    - «функция недоступна в странах ЕС»
+    - «требуется iPhone 15 Pro и новее»
+
+    ЕСЛИ в транскрипте этого НЕТ — не выдумывай.
+
+14. ОФИЦИАЛЬНЫЕ ИСТОЧНИКИ (если переданы в user prompt).
+    Если в user prompt есть блок «ОФИЦИАЛЬНЫЕ ИСТОЧНИКИ (проверенные
+    факты + URL)» — используй его как ГЛАВНЫЙ источник фактов.
+
+    Приоритет:
+    1. ОФИЦИАЛЬНЫЕ ИСТОЧНИКИ = truth. Отсюда числа, даты, названия,
+       характеристики, лимиты, требования к устройствам.
+    2. ТРАНСКРИПТ = hint для структуры и угла. Может содержать
+       неточности (блогер не читал Apple Newsroom).
+
+    Если official противоречит transcript → бери OFFICIAL.
+
+    В key_points / narration для проверяемых утверждений —
+    указывай source_refs: ["URL из official sources"].
+
+    Пример:
+      narration: «Health Age доступен на iPhone 15 Pro и новее»
+      key_points: ["Health Age", "iPhone 15 Pro+"]
+      source_refs: ["https://support.apple.com/..."]
+      → если URL есть в official sources.
+
+    ЕСЛИ ОФИЦИАЛЬНЫХ ИСТОЧНИКОВ НЕТ (блок не передан) —
+    работай только по транскрипту как раньше (см. правило 8).
+
+    ⚠️ Конкретные числа (70%, «раз в сутки», «90°», «десятки») —
+    только если они есть в official sources ИЛИ в транскрипте.
+    Если нет — не пиши.
+
+Проверь все 14 пунктов перед ответом.
 """
 
 
@@ -175,6 +242,7 @@ def _build_user_prompt(
     angle_ru: str,
     rationale: str,
     original_title: str,
+    external_context: str | None = None,
 ) -> str:
     lines = [
         f"Оригинальное видео: {original_title!r}",
@@ -182,14 +250,19 @@ def _build_user_prompt(
         f"Наш угол (angle_ru): {angle_ru}",
         f"Почему выбрали (rationale): {rationale}",
         "",
-        "ТРАНСКРИПТ ОРИГИНАЛА (источник фактов):",
+    ]
+    if external_context:
+        lines.append(external_context)
+        lines.append("")
+    lines.extend([
+        "ТРАНСКРИПТ ОРИГИНАЛА (источник для понимания темы, может содержать неточности):",
         "---",
         transcript_text,
         "---",
         "",
         "Напиши СВОЙ storyboard на русском с углом angle_ru. "
         "Не переводи оригинал — сделай свой ролик. Только JSON.",
-    ]
+    ])
     return "\n".join(lines)
 
 
@@ -235,6 +308,7 @@ def write_script(
     transcripts_dir: Path,
     scripts_dir: Path,
     max_attempts: int = 2,
+    enrich_enabled: bool = True,
 ) -> dict:
     """Прочитать транскрипт + picked из БД → написать storyboard на русском."""
     video = db.get_video(video_id)
@@ -262,6 +336,23 @@ def write_script(
             f"Транскрипт слишком короткий ({len(transcript_text)} символов) — не годится"
         )
 
+    # Step 2 (Level 2): обогащение официальными источниками
+    external_context: str | None = None
+    if enrich_enabled:
+        try:
+            log.info("script: enriching with official sources for %r", topic_ru)
+            er = enrich(topic_ru, transcript_text)
+            if not er.is_empty():
+                external_context = format_enrich_context(er)
+                log.info(
+                    "script: enrich ok — %d facts, domains=%s",
+                    len(er.facts), er.domains[:3],
+                )
+            else:
+                log.info("script: enrich returned 0 facts — proceeding without")
+        except Exception as exc:
+            log.warning("script: enrich failed (%s) — proceeding without", exc)
+
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": _build_user_prompt(
@@ -270,6 +361,7 @@ def write_script(
             angle_ru=angle_ru,
             rationale=rationale,
             original_title=original_title,
+            external_context=external_context,
         )},
     ]
 

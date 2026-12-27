@@ -244,7 +244,10 @@ html, body {
 .kf-ui-list-row .row-main { flex: 1; min-width: 0; }
 .kf-ui-list-row .row-title {
   font-size: 22px; font-weight: 700; color: #eef4ff;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  word-break: normal; overflow-wrap: break-word;
+  line-height: 1.15;
 }
 .kf-ui-list-row .row-sub {
   font-size: 16px; color: #8ba0ba; margin-top: 4px;

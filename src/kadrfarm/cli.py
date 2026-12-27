@@ -298,6 +298,63 @@ def transcript(video_id, languages, force):
     click.echo(f"  preview:   {t['text'][:200]!r}")
 
 # ---------------------------------------------------------------------------
+# enrich (official sources — DuckDuckGo + fetch, 0 MWS)
+# ---------------------------------------------------------------------------
+
+@main.command("enrich")
+@click.argument("video_id")
+@click.option("--max-facts", type=int, default=5, help="Максимум источников")
+@click.option("--no-fetch", is_flag=True, help="Только DDG snippets, без загрузки страниц")
+def cmd_enrich(video_id, max_facts, no_fetch):
+    """Enrich: официальные источники (DuckDuckGo + fetch). 0 MWS — только web."""
+    _setup_logging(False)
+    from .topics.enrich import enrich, format_enrich_context
+
+    s = get_settings()
+    t_path = s.root / "output" / "transcripts" / f"{video_id}.json"
+    if not t_path.is_file():
+        raise click.ClickException(f"Транскрипт не найден: {t_path}")
+
+    transcript = json.loads(t_path.read_text(encoding="utf-8"))
+    transcript_text = transcript.get("text") or ""
+
+    db = _db()
+    video = db.get_video(video_id)
+    topic_ru = (video or {}).get("picked_topic_ru") or ""
+
+    if not topic_ru:
+        click.echo("⚠ topic_ru пуст для этого video_id — enrich будет по транскрипту")
+
+    er = enrich(
+        topic_ru=topic_ru,
+        transcript_text=transcript_text,
+        max_facts=max_facts,
+        fetch_content=not no_fetch,
+    )
+
+    click.echo(f"Products: {er.products[:8]}")
+    click.echo(f"Domains:  {er.domains[:8]}")
+    click.echo(f"Queries:  {er.queries}")
+    click.echo("")
+
+    if er.is_empty():
+        click.echo("Enrich: 0 facts (нет совпадений на official domains)")
+        click.echo("")
+        click.echo("Возможные причины:")
+        click.echo("  - products не определены (добавь в KNOWN_PRODUCTS в enrich.py)")
+        click.echo("  - DDG не находит на site:apple.com (попробуй --no-fetch)")
+        click.echo("  - trafilatura не может скачать (Cloudflare) — snippet всё равно полезен")
+        return
+
+    ctx = format_enrich_context(er, max_content_chars=1500)
+    click.echo(f"Enrich: {len(er.facts)} facts")
+    click.echo("=" * 60)
+    click.echo(ctx[:4000])
+    if len(ctx) > 4000:
+        click.echo(f"... (truncated, total {len(ctx)} chars)")
+
+
+# ---------------------------------------------------------------------------
 # script
 # ---------------------------------------------------------------------------
 

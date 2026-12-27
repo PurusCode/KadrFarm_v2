@@ -39,7 +39,7 @@ def mux_audio(video_mp4: Path, voice_wav: Path, out_mp4: Path, settings: Setting
             pass
     _ffmpeg(settings, ["-i", str(video_mp4), "-i", str(voice_wav),
                        "-c:v", "copy",
-                       "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                       "-af", "loudnorm=I=-16:TP=-2.5:LRA=11",
                        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
                        "-map", "0:v:0", "-map", "1:a:0", "-shortest", str(tmp_mp4)])
     if not tmp_mp4.is_file():
