@@ -28,6 +28,21 @@ class SpeechAnchor(BaseModel):
         return self
 
 
+class StyleBible(BaseModel):
+    """Visual style profile for the whole video (P1f2 Comic Engine v1)."""
+    style_profile: Literal["editorial_tech_comic", "clean_explainer"] = "editorial_tech_comic"
+    palette: dict[str, str] = Field(default_factory=lambda: {
+        "ink": "#050a15",
+        "paper": "#f2eadb",
+        "blue": "#329cff",
+        "yellow": "#ffd43b",
+        "red": "#ec514b",
+    })
+    character_id: str = "guide"
+    character_appearance: str = "guide_default"
+    recurring_motif: str = ""
+
+
 class TextContent(BaseModel):
     text: str
     source_refs: list[str] = Field(default_factory=list)
@@ -67,13 +82,20 @@ class ShapeObject(BaseModel):
         "flow_node", "infographic_ring",
         "browser_window", "video_editor", "desktop_screen",
         "sound_bubble", "panel_frame", "character",
+        "speech_balloon", "sfx_burst", "narration_box",
+        "speed_lines", "halftone_bg",
     ]] = None
     subtitle: Optional[str] = None
     icon: Optional[str] = None
     state: Optional[Literal["on", "off"]] = None
     emotion: Optional[Literal[
-        "neutral", "happy", "surprised", "worried", "scared"
+        "neutral", "happy", "surprised", "worried", "scared",
+        "angry", "thinking",
     ]] = None
+    pose: Optional[Literal[
+        "stand", "pointing", "hands_up", "crossed", "working",
+    ]] = None
+    direction: Optional[Literal["horizontal", "vertical", "diagonal"]] = None
     value: Optional[float] = None
     values: Optional[list[float]] = None
     items: Optional[list[str]] = None
@@ -231,3 +253,4 @@ class Storyboard(BaseModel):
     title: str
     scenes: list[StoryboardScene] = Field(min_length=1)
     visual_motif: str = ""
+    style_bible: StyleBible = Field(default_factory=StyleBible)

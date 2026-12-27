@@ -81,6 +81,7 @@ Alignment-проверка: «Поймёт ли зритель смысл narrat
   - narration упоминает 2 способа, показан только 1 (major)
   - события только `show`, нет `move`/`scale` (статично) (major)
   - placeholder-эмодзи вместо конкретной иконки (major, если narration конкретный)
+  - narration спокойный, а в плане 5+ звуковых/взрывных элементов (перегруз) (major)
 
 - minor — косметика:
   - размер, цвет, позиция (не влияет на смысл)
@@ -118,35 +119,77 @@ Alignment-проверка: «Поймёт ли зритель смысл narrat
 - phone с chat_bubble/list_row/icon_grid ВНУТРИ (x/y/w/h вложены) → ЗАПОЛНЕННЫЙ
 - phone БЕЗ вложенных объектов → ПУСТОЙ → placeholder → critical
 
-ВАЛИДНЫЕ КОМИКС-ЭЛЕМЕНТЫ — НЕ PLACEHOLDER:
+ВАЛИДНЫЕ КОМИКС-ЭЛЕМЕНТЫ — НЕ PLACEHOLDER (P1f + P1f2):
 
-Следующие ui_kind — это СПЕЦИАЛЬНЫЕ КОМИКС-ЭЛЕМЕНТЫ (программно рисуемые
+Следующие ui_kind — СПЕЦИАЛЬНЫЕ КОМИКС-ЭЛЕМЕНТЫ (программно рисуемые
 SVG/CSS). НЕ считай их placeholder-ами, даже если label короткий или
-отсутствует:
+отсутствует. Это стилевые акценты Comic Engine v1/v2 — их наличие в
+плане это ПЛЮС для alignment, если они уместны в narration.
 
-- character (ui_kind="character", emotion="neutral|happy|surprised|worried|scared")
-  → SVG-персонаж с реальной эмоцией (голова, тело, брови, рот). Не эмодзи,
-    не placeholder. Валидный репрезент «пользователь», «человек», «зритель».
-    Используется для реакций: «пользователь удивлён», «человек в опасности».
+- character (ui_kind="character",
+  emotion="neutral|happy|surprised|worried|scared|angry|thinking",
+  pose="stand|pointing|hands_up|crossed|working")
+  → SVG-персонаж (голова, тело, брови, рот, руки). 7 эмоций × 5 поз = 35
+    комбинаций. НЕ эмодзи, НЕ placeholder. Валидный репрезент «пользователь»,
+    «человек», «зритель». Используется для реакций и действий:
+    - emotion=surprised → «удивлён»
+    - pose=pointing → «указывает на проблему»
+    - pose=working → «работает за ПК»
+    - emotion=angry → «злится», emotion=thinking → «думает»
 
-- sound_bubble (label="БАХ!" / "ОЙ!" / "ВЖУХ!" / "БУМ!")
-  → Комикс-пузырь звука. Стилевой акцент, НЕ метка понятия. Валидно
-    для восклицаний, кульминаций, драматических моментов.
+- speech_balloon (ui_kind="speech_balloon", label="Не могу помочь!")
+  → Классический речевой пузырь с хвостом (кремовый фон #f2eadb, толстая
+    чёрная рамка, треугольник-хвост внизу слева). Валидно когда персонаж
+    говорит. Не placeholder. Используй для реплик персонажа.
 
-- panel_frame (label="...", subtitle="...")
-  → Комикс-панель с толстой рамкой. Визуальный контейнер, НЕ placeholder.
-    Может быть без вложенных объектов — это нормально, текст внутри.
+- sfx_burst (ui_kind="sfx_burst", label="БАМ!" / "БУМ!" / "ВЖУХ!", color="#ff5f56")
+  → Взрывная звезда (16 зубьев, радиальные лучи) + текст поверх с наклоном.
+    Стилевой акцент. Мощнее sound_bubble. Для кульминаций и сильных звуков.
+
+- narration_box (ui_kind="narration_box", label="...", subtitle="...")
+  → Комикс-плашка диктора (comic caption box): кремовый прямоугольник с
+    толстой рамкой и жёсткой тенью. Визуальный контейнер, не placeholder.
+    Альтернатива TextObject role="caption" в editorial_tech_comic стиле.
+
+- speed_lines (ui_kind="speed_lines", direction="horizontal|vertical|diagonal",
+  color="#329cff" или "#050a15")
+  → Параллельные штрихи движения (фон сцены). Стилевой элемент, не placeholder.
+    Для динамичных моментов (whoosh, rush, motion).
+
+- halftone_bg (ui_kind="halftone_bg", color="#329cff", value=0.3..1.0)
+  → Точечный Ben-Day паттерн (фон сцены). Стилевой элемент, не placeholder.
+    Для фактуры комиксной страницы.
+
+- sound_bubble (ui_kind="sound_bubble", label="БАХ!" / "ОЙ!" / "ВЖУХ!")
+  → Комикс-пузырь звука (органическая форма, наклон, жёсткая тень).
+    Стилевой акцент. Младший брат sfx_burst.
+
+- panel_frame (ui_kind="panel_frame", label="...", subtitle="...")
+  → Комикс-панель с толстой рамкой (8px + тень 6px). Визуальный контейнер,
+    НЕ placeholder. Может быть без вложенных объектов — это нормально,
+    текст внутри. В bg-layer (дети сверху).
 
 - TextObject role="kinetic"
-  → Кинетическая типографика (крупный текст с обводкой и наклоном).
-    Стилевой акцент. Не дублирует caption — это отдельный визуальный
+  → Кинетическая типографика: жирный текст с толстой чёрной обводкой
+    (-webkit-text-stroke 6px), uppercase, наклон -3deg, default color
+    #ffdd55. Стилевой акцент. Не дублирует caption — отдельный визуальный
     элемент для кульминации.
 
 Правила:
-- character/sound_bubble/panel_frame/kinetic — НЕ критикуй как placeholder.
-- Если они уместны в narration (реакция, восклицание, кульминация) — плюс.
-- Если narration спокойный, а в плане 5 sound_bubble — это major (перегруз),
-  но НЕ placeholder.
+- character / speech_balloon / sfx_burst / narration_box / speed_lines /
+  halftone_bg / sound_bubble / panel_frame / kinetic — НЕ критикуй как
+  placeholder. Это стилевые акценты Comic Engine.
+- Если они уместны в narration (реакция, реплика, кульминация, действие) —
+  это плюс, не минус.
+- Если narration спокойный, а в плане 5 sound_bubble / 3 sfx_burst — это
+  major (перегруз), но НЕ placeholder.
+- Если в STYLE_BIBLE style_profile="editorial_tech_comic" — наличие
+  character (с pose+emotion), speech_balloon, narration_box, sfx_burst
+  считается ПЛЮСОМ для alignment, даже если narration про них прямо не
+  говорит (визуальный стиль требует).
+- Если narration про человека/пользователя/зрителя и в плане НЕТ character
+  при style_profile="editorial_tech_comic" → minor (можно было добавить
+  для эмоционального отклика), но не critical.
 
 ПРИМЕРЫ:
 
@@ -205,6 +248,24 @@ Minor (score 0.80):
 - Используй координаты, чтобы понять композицию.
 - Пустой phone (без вложенных по координатам) — critical.
 - phone с chat_bubble внутри (по координатам) — ЗАПОЛНЕННЫЙ, не placeholder.
+- character / speech_balloon / sfx_burst / narration_box / speed_lines /
+  halftone_bg / sound_bubble / panel_frame / kinetic — НЕ placeholder.
+  Это Comic Engine. Их наличие — плюс.
+- Если style_profile="editorial_tech_comic" и narration про человека, а
+  character НЕТ — minor (не critical).
+- Перегруз комикс-элементов (5+ звуковых в спокойной сцене) — major, но
+  не placeholder.
+
+
+ВАЖНО ПРО КОННЕКТОРЫ (arrow / line / connector):
+
+У коннекторов x/y/w/h = 80/80/0/0 — это НОРМАЛЬНО. В summary они
+помечены connector_from / connector_to (id объектов, которые они
+соединяют). Реальные координаты вычисляются рендерером из центров
+этих объектов. НЕ считай коннекторы "невидимыми" или "x=80 y=80" —
+это не placeholder, это коннектор. Если arrow_1 имеет
+connector_from="iphone" и connector_to="watch" — он соединяет
+iPhone и Watch, всё в порядке.
 
 Возвращай ТОЛЬКО JSON, без markdown.
 """
@@ -236,9 +297,10 @@ def _summarize_object(o) -> dict:
             "text": (text or "")[:120],
         })
     elif kind == "shape":
-        base.update({
+        shape_type = getattr(o, "shape_type", None)
+        info = {
             "kind": "shape",
-            "shape_type": getattr(o, "shape_type", None),
+            "shape_type": shape_type,
             "ui_kind": getattr(o, "ui_kind", None),
             "label": getattr(o, "label", None),
             "subtitle": getattr(o, "subtitle", None),
@@ -246,7 +308,19 @@ def _summarize_object(o) -> dict:
             "value": getattr(o, "value", None),
             "state": getattr(o, "state", None),
             "items_count": len(getattr(o, "items", None) or []),
-        })
+        }
+        # Connectors (arrow/line/connector): x/y/w/h = 80/80/0/0 в плане.
+        # Рендерер строит линию из центров start_object_id/end_object_id.
+        # НЕ считать "невидимым" — реальные координаты вычисляются.
+        if shape_type in ("arrow", "line", "connector"):
+            info["x"] = None
+            info["y"] = None
+            info["w"] = None
+            info["h"] = None
+            info["connector_from"] = getattr(o, "start_object_id", None)
+            info["connector_to"] = getattr(o, "end_object_id", None)
+            info["_note"] = "connector: line from start/end centers; x/y/w/h not used"
+        base.update(info)
     elif kind == "primitive":
         base.update({
             "kind": "primitive",

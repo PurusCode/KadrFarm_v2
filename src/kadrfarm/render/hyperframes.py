@@ -153,7 +153,7 @@ html, body {
 }
 
 /* ========== UI PRIMITIVES ========== */
-.kf-ui { position:absolute; }
+.kf-ui { position: absolute !important; }
 .kf-ui-phone {
   background: #0f1621; border-radius: 42px; border: 8px solid #2a3a52;
   box-shadow: 0 24px 72px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.05);
@@ -789,7 +789,6 @@ html, body {
 
 .kf-ui-character {
   display: flex; align-items: center; justify-content: center;
-  position: relative;
 }
 .kf-ui-character svg {
   width: 100%; height: 100%; overflow: visible;
@@ -815,6 +814,85 @@ html, body {
   transform: rotate(-3deg);
   text-shadow: none;
   line-height: 1.05;
+}
+/* === P1f2 Comic Engine v2 === */
+.kf-ui-speech-balloon {
+  background: #f2eadb;
+  border: 5px solid #050a15;
+  border-radius: 32px;
+  padding: 22px 32px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 5px 5px 0 rgba(0,0,0,.65);
+  color: #050a15;
+}
+.kf-ui-speech-balloon::before {
+  content: ""; position: absolute;
+  bottom: -30px; left: 40px;
+  width: 0; height: 0;
+  border-style: solid;
+  border-width: 30px 30px 0 0;
+  border-color: #050a15 transparent transparent transparent;
+}
+.kf-ui-speech-balloon::after {
+  content: ""; position: absolute;
+  bottom: -22px; left: 44px;
+  width: 0; height: 0;
+  border-style: solid;
+  border-width: 22px 22px 0 0;
+  border-color: #f2eadb transparent transparent transparent;
+}
+.kf-ui-speech-balloon .sb-text {
+  font-size: 26px; font-weight: 800;
+  color: #050a15; text-align: center; line-height: 1.25;
+  overflow: hidden; word-break: normal; overflow-wrap: break-word;
+}
+
+.kf-ui-sfx-burst {
+  display: flex; align-items: center; justify-content: center;
+}
+.kf-ui-sfx-burst svg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible;
+}
+.kf-ui-sfx-burst .sfx-text {
+  position: relative; z-index: 1;
+  font-weight: 900; color: #050a15;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1; text-align: center;
+  transform: rotate(-6deg);
+}
+
+.kf-ui-narration-box {
+  background: #f2eadb;
+  border: 4px solid #050a15;
+  border-radius: 4px;
+  padding: 16px 24px;
+  box-shadow: 4px 4px 0 rgba(0,0,0,.65);
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: flex-start;
+  gap: 6px; overflow: hidden;
+}
+.kf-ui-narration-box .nb-label {
+  font-size: 22px; font-weight: 800; color: #050a15;
+  line-height: 1.2; text-align: left;
+  overflow: hidden; word-break: normal; overflow-wrap: break-word;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  max-width: 100%;
+}
+.kf-ui-narration-box .nb-subtitle {
+  font-size: 16px; font-weight: 600; color: #4a4a52;
+  line-height: 1.25; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 100%;
+}
+
+.kf-ui-speed-lines { overflow: hidden; }
+.kf-ui-speed-lines svg { width: 100%; height: 100%; display: block; }
+
+.kf-ui-halftone-bg {
+  background-color: transparent;
+  opacity: 0.35;
 }
 /* === Low-level primitives === */
 .kf-prim { position: absolute; }
@@ -906,8 +984,9 @@ def _is_bg_rect(obj):
         return False
     if obj.shape_type == "rect" and obj.width * obj.height >= FRAME_AREA * 0.5:
         return True
-    # P1f: panel_frame — контейнер для вложенных объектов → всегда на задний план
-    if obj.shape_type == "ui" and obj.ui_kind == "panel_frame":
+    if obj.shape_type == "ui" and obj.ui_kind in (
+        "panel_frame", "halftone_bg", "speed_lines"
+    ):
         return True
     return False
 
@@ -1620,8 +1699,12 @@ def _ui_panel_frame(obj: ShapeObject) -> str:
 
 def _ui_character(obj: ShapeObject) -> str:
     emotion = (obj.emotion or "neutral").lower()
-    if emotion not in ("neutral", "happy", "surprised", "worried", "scared"):
+    if emotion not in ("neutral", "happy", "surprised", "worried",
+                       "scared", "angry", "thinking"):
         emotion = "neutral"
+    pose = (obj.pose or "stand").lower()
+    if pose not in ("stand", "pointing", "hands_up", "crossed", "working"):
+        pose = "stand"
     label = _esc(obj.label or "")
     head_color = obj.color or "#ffdd55"
     shirt_color = "#4aa8ff"
@@ -1629,14 +1712,12 @@ def _ui_character(obj: ShapeObject) -> str:
 
     eye_l_x, eye_l_y = 40, 42
     eye_r_x, eye_r_y = 60, 42
-
     if emotion in ("surprised", "scared"):
         eye_r = 6
     elif emotion == "worried":
         eye_r = 3.5
     else:
         eye_r = 3
-
     eyes = (
         f'<circle cx="{eye_l_x}" cy="{eye_l_y}" r="{eye_r}" fill="{outline}"/>'
         f'<circle cx="{eye_r_x}" cy="{eye_r_y}" r="{eye_r}" fill="{outline}"/>'
@@ -1669,6 +1750,18 @@ def _ui_character(obj: ShapeObject) -> str:
             f'<ellipse cx="50" cy="64" rx="9" ry="10" fill="{outline}"/>'
             f'<path d="M 43 60 L 57 60" stroke="#eef4ff" stroke-width="2"/>'
         )
+    elif emotion == "angry":
+        eyebrows = (
+            f'<path d="M 33 32 L 47 38" fill="none" stroke="{outline}" stroke-width="3.5" stroke-linecap="round"/>'
+            f'<path d="M 67 32 L 53 38" fill="none" stroke="{outline}" stroke-width="3.5" stroke-linecap="round"/>'
+        )
+        mouth = f'<path d="M 42 62 Q 50 58 58 62" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+    elif emotion == "thinking":
+        eyebrows = (
+            f'<path d="M 33 33 L 47 33" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M 53 30 Q 60 26 67 34" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
+        )
+        mouth = f'<circle cx="50" cy="62" r="5" fill="none" stroke="{outline}" stroke-width="3"/>'
     else:  # neutral
         eyebrows = (
             f'<path d="M 34 33 L 46 33" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
@@ -1676,11 +1769,43 @@ def _ui_character(obj: ShapeObject) -> str:
         )
         mouth = f'<path d="M 42 58 L 58 58" fill="none" stroke="{outline}" stroke-width="3" stroke-linecap="round"/>'
 
+    # pose → arms
+    if pose == "pointing":
+        arms = (
+            f'<line x1="30" y1="95" x2="26" y2="122" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<line x1="70" y1="95" x2="96" y2="88" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<circle cx="98" cy="87" r="5" fill="{outline}"/>'
+        )
+    elif pose == "hands_up":
+        arms = (
+            f'<line x1="30" y1="95" x2="18" y2="58" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<line x1="70" y1="95" x2="82" y2="58" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<circle cx="16" cy="56" r="5" fill="{outline}"/>'
+            f'<circle cx="84" cy="56" r="5" fill="{outline}"/>'
+        )
+    elif pose == "crossed":
+        arms = (
+            f'<line x1="30" y1="95" x2="70" y2="108" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<line x1="70" y1="95" x2="30" y2="108" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+        )
+    elif pose == "working":
+        arms = (
+            f'<line x1="30" y1="95" x2="24" y2="118" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<line x1="70" y1="95" x2="76" y2="118" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<rect x="18" y="120" width="64" height="10" rx="2" fill="{outline}"/>'
+        )
+    else:  # stand
+        arms = (
+            f'<line x1="30" y1="95" x2="26" y2="122" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+            f'<line x1="70" y1="95" x2="74" y2="122" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>'
+        )
+
     svg = (
         f'<svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
-        f'<rect x="30" y="86" width="40" height="52" rx="10" fill="{shirt_color}" stroke="{outline}" stroke-width="3"/>'
-        f'<rect x="45" y="72" width="10" height="12" fill="{head_color}" stroke="{outline}" stroke-width="2"/>'
-        f'<circle cx="50" cy="45" r="30" fill="{head_color}" stroke="{outline}" stroke-width="3"/>'
+        + arms
+        + f'<rect x="30" y="86" width="40" height="52" rx="10" fill="{shirt_color}" stroke="{outline}" stroke-width="3"/>'
+        + f'<rect x="45" y="72" width="10" height="12" fill="{head_color}" stroke="{outline}" stroke-width="2"/>'
+        + f'<circle cx="50" cy="45" r="30" fill="{head_color}" stroke="{outline}" stroke-width="3"/>'
         + eyebrows + eyes + mouth
         + f'</svg>'
     )
@@ -1690,6 +1815,123 @@ def _ui_character(obj: ShapeObject) -> str:
         f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
         f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
         f'{svg}{label_html}'
+        f'</div>'
+    )
+
+def _ui_speech_balloon(obj: ShapeObject) -> str:
+    text = _esc(obj.label or "…")
+    w = float(obj.width or 400)
+    n = max(1, len(str(obj.label or "")))
+    fs = max(18, min(38, int(w / n * 0.55)))
+    return (
+        f'<div class="kf-ui kf-ui-speech-balloon" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
+        f'<div class="sb-text" style="font-size:{fs}px;">{text}</div>'
+        f'</div>'
+    )
+
+
+def _ui_sfx_burst(obj: ShapeObject) -> str:
+    text_raw = str(obj.label or "БАМ!")
+    text = _esc(text_raw)
+    color = obj.color or "#ffdd55"
+    w = float(obj.width or 300)
+    h = float(obj.height or 200)
+    n_points = 16
+    pts = []
+    for i in range(n_points * 2):
+        angle = (i / (n_points * 2)) * 2 * math.pi
+        r = 48 if i % 2 == 0 else 26
+        px = 50 + r * math.cos(angle)
+        py = 50 + r * math.sin(angle)
+        pts.append(f"{px:.1f},{py:.1f}")
+    polygon = " ".join(pts)
+    n = max(1, len(text_raw))
+    fs = max(28, min(96, int(min(w, h) / n * 1.2)))
+    return (
+        f'<div class="kf-ui kf-ui-sfx-burst" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{w:.0f}px;height:{h:.0f}px;">'
+        f'<svg viewBox="0 0 100 100" preserveAspectRatio="none">'
+        f'<polygon points="{polygon}" fill="{color}" '
+        f'stroke="#050a15" stroke-width="1.5" stroke-linejoin="round"/>'
+        f'</svg>'
+        f'<div class="sfx-text" style="font-size:{fs}px;">{text}</div>'
+        f'</div>'
+    )
+
+
+def _ui_narration_box(obj: ShapeObject) -> str:
+    label = _esc(obj.label or "")
+    subtitle = _esc(obj.subtitle or "")
+    return (
+        f'<div class="kf-ui kf-ui-narration-box" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
+        + (f'<div class="nb-label">{label}</div>' if label else "")
+        + (f'<div class="nb-subtitle">{subtitle}</div>' if subtitle else "")
+        + f'</div>'
+    )
+
+
+def _ui_speed_lines(obj: ShapeObject) -> str:
+    color = obj.color or "#050a15"
+    direction = (obj.direction or "diagonal").lower()
+    w = float(obj.width or 400)
+    h = float(obj.height or 200)
+    lines = []
+    if direction == "horizontal":
+        for i in range(10):
+            y = (i + 0.5) * 100 / 10
+            x_start = 10 + (i % 3) * 5
+            x_end = 90 - (i % 2) * 8
+            sw = 1.2 if i % 2 == 0 else 0.7
+            lines.append(
+                f'<line x1="{x_start}" y1="{y:.1f}" x2="{x_end}" y2="{y:.1f}" '
+                f'stroke="{color}" stroke-width="{sw}" stroke-linecap="round"/>'
+            )
+    elif direction == "vertical":
+        for i in range(10):
+            x = (i + 0.5) * 100 / 10
+            y_start = 10 + (i % 3) * 5
+            y_end = 90 - (i % 2) * 8
+            sw = 1.2 if i % 2 == 0 else 0.7
+            lines.append(
+                f'<line x1="{x:.1f}" y1="{y_start}" x2="{x:.1f}" y2="{y_end}" '
+                f'stroke="{color}" stroke-width="{sw}" stroke-linecap="round"/>'
+            )
+    else:
+        for i in range(10):
+            offset = (i - 5) * 8
+            lines.append(
+                f'<line x1="{20 + offset}" y1="10" x2="{80 + offset}" y2="90" '
+                f'stroke="{color}" stroke-width="1.0" stroke-linecap="round" '
+                f'transform="rotate(-30 50 50)"/>'
+            )
+    inner = "".join(lines)
+    return (
+        f'<div class="kf-ui kf-ui-speed-lines" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{w:.0f}px;height:{h:.0f}px;">'
+        f'<svg viewBox="0 0 100 100" preserveAspectRatio="none">{inner}</svg>'
+        f'</div>'
+    )
+
+
+def _ui_halftone_bg(obj: ShapeObject) -> str:
+    color = obj.color or "#329cff"
+    density = float(obj.value) if obj.value is not None else 0.5
+    density = max(0.2, min(1.0, density))
+    size = int(24 - density * 14)
+    dot = round(1.0 + density * 1.2, 1)
+    return (
+        f'<div class="kf-ui kf-ui-halftone-bg" data-obj="{_esc(obj.object_id)}" '
+        f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+        f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;'
+        f'color:{color};'
+        f'background-size:{size}px {size}px;'
+        f'background-image:radial-gradient(circle, {color} {dot}px, transparent {dot}px);">'
         f'</div>'
     )
 
@@ -1727,6 +1969,11 @@ _UI_RENDERERS = {
     "sound_bubble": _ui_sound_bubble,
     "panel_frame": _ui_panel_frame,
     "character": _ui_character,
+    "speech_balloon": _ui_speech_balloon,
+    "sfx_burst": _ui_sfx_burst,
+    "narration_box": _ui_narration_box,
+    "speed_lines": _ui_speed_lines,
+    "halftone_bg": _ui_halftone_bg,
 }
 
 
@@ -2095,7 +2342,10 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
             if _is_connector(obj):
                 continue
             if _is_bg_rect(obj):
-                bg_parts.append(_shape_div(obj, "kf-bg"))
+                if isinstance(obj, ShapeObject) and obj.shape_type == "ui":
+                    bg_parts.append(_render_ui(obj))
+                else:
+                    bg_parts.append(_shape_div(obj, "kf-bg"))
                 continue
             if isinstance(obj, TextObject):
                 fg_texts.append(_text_div(obj))

@@ -109,6 +109,18 @@ SCENE_SYSTEM_PROMPT = f"""Ты — Scene Director в KadrFarm. Возвраща�
     Рендерится с толстой чёрной обводкой и наклоном — как в комиксах.
     Использовать редко — иначе теряет эффект.
 
+2c. NARRATION BOX (ui_kind="narration_box").
+
+    Комикс-плашка диктора: кремовый прямоугольник с рамкой.
+    label = текст диктора (1 предложение, до 8 слов)
+    subtitle = опциональное дополнение
+
+    Альтернатива TextObject role="caption" — визуально более «комиксная».
+    Используй вместо caption в editorial_tech_comic стиле.
+
+    Не путать с panel_frame — narration_box это ТЕКСТОВАЯ плашка (caption),
+    panel_frame — КОНТЕЙНЕР для вложенных объектов.
+
 3. NARRATION_TEXT. В каждом shot обязательно поле narration_text (1–2 предложения).
    Без цифр (пиши словами), без %, без латиницы.
 
@@ -296,13 +308,42 @@ SCENE_SYSTEM_PROMPT = f"""Ты — Scene Director в KadrFarm. Возвраща�
                     label = заголовок панели, subtitle = подзаголовок
                     Толстая чёрная рамка + тень — как комикс-панель.
                     Альтернатива card — но в более «журнальном» стиле.
-      character     w=h 120–220.
-                    emotion = neutral | happy | surprised | worried | scared
+      character     w=h 200–280.
+                    ДВА ОТДЕЛЬНЫХ ПОЛЯ (не путать!):
+                    emotion = neutral | happy | surprised | worried | scared | angry | thinking
+                    pose    = stand | pointing | hands_up | crossed | working
+                    ⚠️ emotion — ЛИЦО (брови, рот). pose — РУКИ.
+                    ❌ НЕЛЬЗЯ: emotion="pointing", pose="happy".
+                    ✅ ПРАВИЛЬНО: emotion="happy", pose="pointing".
                     label = имя (опц., напр. «Пользователь»)
-                    Простой мультяшный персонаж с эмоцией. Используй для
-                    реакций: «пользователь удивлён», «пользователь в опасности»,
-                    «человек vs ИИ». Ставь в свободное место кадра (углы,
-                    промежутки), не перекрывай главные объекты.
+                    Простой мультяшный персонаж. 7 эмоций (лицо) × 5 поз (руки)
+                    = 35 комбинаций. Используй для реакций: «пользователь удивлён»
+                    (emotion=surprised), «указывает на проблему» (pose=pointing),
+                    «работает за ПК» (pose=working). Ставь в свободное место кадра.
+
+    A4. Полноценные комикс-элементы (v2, Editorial Tech Comic):
+      speech_balloon  w 300–700, h 100–180.
+                      label = реплика персонажа («Не могу помочь!»)
+                      Классический речевой пузырь с хвостом. Кремовый фон,
+                      толстая чёрная рамка. Используй когда персонаж говорит.
+      sfx_burst       w 200–400, h 150–280.
+                      label = звук («БАМ!», «ВЖУХ!», «ЩЁЛК!»)
+                      color = "#ffdd55" / "#ff5f56" / "#329cff"
+                      Взрывная звезда с радиальными лучами. Мощнее sound_bubble.
+                      Для кульминаций и сильных акцентов.
+      narration_box   w 400–900, h 80–160.
+                      label = текст диктора (1 предложение, до 8 слов)
+                      subtitle = опц. дополнение
+                      Кремовая плашка с рамкой (comic caption box).
+                      Альтернатива TextObject role="caption".
+      speed_lines     w 300–900, h 150–600.
+                      direction = horizontal | vertical | diagonal (default diagonal)
+                      color = "#050a15" или "#329cff"
+                      Параллельные штрихи движения. Фон для динамичной сцены.
+      halftone_bg     w 600–1800, h 400–900.
+                      color = "#329cff" (синий) или "#ffd43b" (жёлтый)
+                      value = 0.3–1.0 (плотность точек)
+                      Точечный Ben-Day паттерн. Фон-фактура для всей сцены.
 
     B. UI-элементы (настройки, меню, приложения, чаты, сервисы):
       card       label (заголовок) + subtitle (пояснение)
@@ -502,15 +543,46 @@ SCENE_SYSTEM_PROMPT = f"""Ты — Scene Director в KadrFarm. Возвраща�
 
     Если archetype не указан или пуст — используй FULLSCREEN.
 
-Проверь все 19 пунктов перед ответом.
+20. STYLE_BIBLE (передаётся в user prompt).
+
+    Если в user prompt есть блок STYLE_BIBLE — используй его как визуальный
+    контракт:
+
+    - palette — цвета палитры. Используй ТОЛЬКО цвета из палитры
+      (ink=#050a15, paper=#f2eadb, blue=#329cff, yellow=#ffd43b, red=#ec514b).
+      Не придумывай свои hex.
+    - character_id — id персонажа (обычно "guide"). Используй ОДИН и тот же
+      character во всём ролике с одним label. Не меняй цвет головы (жёлтый)
+      и тела (синий) — задавай только emotion и pose.
+    - recurring_motif — если задан, включай его в сцены где уместно.
+
+    Если STYLE_BIBLE нет — работай по старым правилам (палитра из rule 4).
+
+    ВАЖНО: если style_profile = "editorial_tech_comic":
+    - Используй character для реакций (не только когда narration про человека)
+    - Используй speech_balloon для реплик персонажей
+    - Используй narration_box для дикторского текста (вместо/рядом с caption)
+    - Используй sfx_burst вместо sound_bubble для сильных звуков
+    - speed_lines и halftone_bg — для фона динамичных сцен
+
+Проверь все 20 пунктов перед ответом.
 """
 
 def build_scene_user_prompt(storyboard: dict, scene_index: int, completed_plans: list[dict]) -> str:
     import json
     scene = storyboard["scenes"][scene_index]
+    style_bible = storyboard.get("style_bible") or {}
     parts = [
         f"АРХЕТИП текущей сцены: {scene.get('archetype', 'FULLSCREEN')}",
         "",
+    ]
+    if style_bible:
+        parts.extend([
+            "STYLE_BIBLE (визуальный контракт ролика):",
+            json.dumps(style_bible, ensure_ascii=False, indent=2),
+            "",
+        ])
+    parts.extend([
         "STORYBOARD:",
         json.dumps(storyboard, ensure_ascii=False, indent=2),
         "",
@@ -524,5 +596,5 @@ def build_scene_user_prompt(storyboard: dict, scene_index: int, completed_plans:
         json.dumps(completed_plans, ensure_ascii=False, indent=2) if completed_plans else "[]",
         "",
         "Верни JSON SceneCompositionPlan для текущей сцены. Только JSON.",
-    ]
+    ])
     return "\n".join(parts)

@@ -23,7 +23,7 @@
 | Что | Статус |
 |---|---|
 | End-to-end конвейер (`autopilot`) | ✅ работает (7 циклов: iOS 27.3, кабели, Amazon, WibWrLcy_30, wtYsma4H_ms, q6PdVeLyAss, gDui2Yjezmo) |
-| Принятых роликов в БД | **4** (QIq5o1WIHJ4, crMTI7UnSQk, wyPtH_RDynw, **gDui2Yjezmo** — Кризис NVIDIA) |
+| Принятых роликов в БД | **5** (QIq5o1WIHJ4, crMTI7UnSQk, wyPtH_RDynw, gDui2Yjezmo, **U1Z_RHUaY0M** — iOS 27.3) |
 | Rejected | WibWrLcy_30, wtYsma4H_ms, q6PdVeLyAss, Ul-U9UNQOuY |
 | Pending тем | ~5–8 |
 | Pytest | **55 passed** (8 schemas + 11 p0_fixes + 8 p1_archetypes + 1 hyperframes_js + 9 critic + 8 ui_new + 10 ui_comic) |
@@ -31,6 +31,7 @@
 | P1a (Director Critic) | ✅ подтверждён (severity-based should_retry, re-critique, координаты в _summarize_object) |
 | P1e (3 новых ui_kind: browser_window, video_editor, desktop_screen) | ✅ 33 ui_kinds |
 | P1f MVP (комикс-стиль: sound_bubble, panel_frame, character, kinetic text) | ✅ работает |
+| **P1f2 Comic Engine v1** (StyleBible + speech_balloon, sfx_burst, narration_box, speed_lines, halftone_bg + character poses 5 × emotions 7) | ✅ **подтверждён** на U1Z_RHUaY0M (4/5 сцен с character/narration_box/halftone_bg/kinetic/panel_frame) |
 | P1c (Layout QA) / P1d (multi-anchor speech sync) | ❌ в планах |
 | P2 (музыка, фактчекинг, Task Scheduler) | ❌ потом |
 | GitHub | ✅ https://github.com/PurusCode/KadrFarm_v2 (main, 2 коммита) |
@@ -212,6 +213,47 @@ Fix 3 (script_writer.py): сцены 6–8 (простая) / 10–14 (сред�
 
 HyperFrames (рендер)
 npx --yes hyperframes — --yes обязателен
+
+### P1f2 Comic Engine v1 (25–27.12.2026)
+
+**Проблема:** ChatGPT review после 5-сценного теста: Comic Engine = набор accents, не полноценный комикс. Нет StyleBible, нет речи персонажей, нет взрывных звуков, character только 5 эмоций и 1 поза.
+
+**Что добавлено:**
+- `StyleBible` (schemas.py) — style_profile, palette, character_id, recurring_motif. Передаётся в storyboard + build_scene_user_prompt.
+- 5 новых ui_kind → 38 total: `speech_balloon` (хвост внизу слева), `sfx_burst` (16-зубая звезда), `narration_box` (comic caption box), `speed_lines` (horizontal/vertical/diagonal), `halftone_bg` (Ben-Day dots, density 0.3–1.0).
+- `character`: emotion расширен (angry, thinking) → 7; `pose` новое поле (stand, pointing, hands_up, crossed, working) → 5. Итого 7×5=35 комбинаций (было 5).
+- `direction` новое поле ShapeObject (для speed_lines).
+- `_is_bg_rect`: + `halftone_bg`, `speed_lines` → bg-layer; `_render_ui` для bg-layer UI (было только `_shape_div`).
+- Prompt rules: 2c (narration_box), A4 catalog (5 новых ui_kind), rule 20 (STYLE_BIBLE contract, comic-mode подсказки).
+- Critic prompt: extended exceptions (character poses/emotions, speech_balloon, sfx_burst, narration_box, speed_lines, halftone_bg).
+
+**Баг при preview:** `.kf-ui-character`, `.kf-ui-speech-balloon`, `.kf-ui-sfx-burst`, `.kf-ui-speed-lines` имели `position: relative;` — переопределяло `.kf-ui { position: absolute }` → элементы шли по диагонали (flow + offset). Fix: удалить `position: relative;` в 4 классах + `.kf-ui { position: absolute !important; }`.
+
+**Проверка на U1Z_RHUaY0M (iOS 27.3, 5 сцен после trim):**
+- Script Writer выдал 11 сцен (было 7) — Fix 3 (глубина) работает
+- P0.1 rescale: 10000→7600, 12000→9320, 15000→8680, 12000→9240, 15000→9200 — всё в пределах WAV
+- Critic 4/5 OK (0.88/0.82/0.78/0.82); s_004 retry 0.62→0.62 (false-positive на connectors)
+- Comic elements: halftone_bg ×3, narration_box ×4, character ×4 (poses: stand/pointing/working; emotions: thinking/happy), kinetic ×1 («Тридцать два»), panel_frame ×2 (s_005 SPLIT)
+- speech_balloon / sfx_burst = 0 — правильно для этой темы (Health Age — не диалог)
+- character 200–220px — норма (min 120–220 из rule 17)
+
+**Fix A (connector false-positive в Critic):**
+- `_summarize_object`: для `shape_type in ("arrow","line","connector")` → `x/y/w/h = None`, `connector_from/to = start/end_object_id`, `_note = "connector: line from start/end centers; x/y/w/h not used"`.
+- CRITIC_SYSTEM_PROMPT: абзац «ВАЖНО ПРО КОННЕКТОРЫ» — «x/y/w/h=80/80/0/0 — это НОРМАЛЬНО для коннекторов».
+- Причина: Critic видел `arrow_1 x=80 y=80 w=0 h=0` → считал «невидимо» → score 0.62 → retry впустую. Реальные координаты коннектора рендерер строит из центров `start_object_id`/`end_object_id`.
+
+**Fix C (rule 17 character):**
+- «emotion — ЛИЦО (брови, рот). pose — РУКИ. ❌ emotion="pointing", pose="happy". ✅ emotion="happy", pose="pointing".»
+- Причина: SD в s_004 сделал `emotion='pointing'` (Pydantic → ValidationError → retry → SD исправил). Уточнение предотвращает повтор.
+
+**Tests:** 78 passed (было 55 — +23 для P1f2: StyleBible ×3, speech_balloon/sfx_burst/narration_box/speed_lines/halftone_bg ×11, character poses/emotions ×6, _UI_RENDERERS ×1, _is_bg_rect ×2).
+
+**Review:** U1Z_RHUaY0M → accepted (5-й accepted).
+
+**Что остаётся не закрытым (на потом):**
+- character в углу отдельно от main object — Critic не ловит (формально character есть). P1c / layout QA.
+- speech_balloon / sfx_burst — пока не использованы (0 в этом ролике). Ок для Health Age.
+- ChatGPT review на новом 11-сценном ролике (пока нет).
 
 PRODUCER_FORCE_SCREENSHOT=true — ставится в render_scene
 
