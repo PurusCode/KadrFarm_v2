@@ -9,6 +9,7 @@ SYSTEM_PROMPT = """Ты — Global Director. Верни JSON Storyboard:
 {
   "title": "Заголовок видео",
   "visual_motif": "Короткий визуальный лейтмотив всего ролика (2-4 слова)",
+  "style_bible": {"style_profile":"sketch_infographic"},
   "scenes": [
     {
       "scene_id": "s_001",
@@ -22,6 +23,26 @@ SYSTEM_PROMPT = """Ты — Global Director. Верни JSON Storyboard:
     }
   ]
 }
+
+НОВАЯ ВИЗУАЛЬНАЯ СИСТЕМА — sketch_infographic:
+- В корне Storyboard установи style_bible.style_profile="sketch_infographic".
+- В каждой сцене укажи source_refs: список доказательств, например ["transcript"]
+  для фактов, явно присутствующих в исходном транскрипте. Для внешних фактов
+  используй точные URL из переданного блока официальных источников.
+- Стиль ролика по умолчанию: светлая бумажная поверхность, тёмный ink-контур,
+  сдержанный синий акцент, охристый для важных деталей и красный для риска.
+- Не используй комиксные баблы, взрывные плашки и halftone как основу стиля.
+- Для каждой сцены выбери visual_mode:
+  hero — один сильный образ;
+  flow — механизм/последовательность;
+  comparison — сравнение двух сторон;
+  product_ui — интерфейс продукта/устройства;
+  chart — данные, график или шкала;
+  guide — объяснение с персонажем-проводником.
+- visual_mode описывает способ подачи, archetype остаётся совместимым
+  композиционным признаком для существующего Scene Director.
+- Одна сцена — одна главная визуальная мысль. Не смешивай несколько
+  конкурирующих схем и UI-композиций.
 
 ВИЗУАЛЬНЫЙ МОТИВ (video-wide):
 - visual_motif — короткая фраза (2-4 слова) для всего видео. Лейтмотив:
@@ -176,6 +197,13 @@ def _coerce_storyboard(data: dict, target_scenes: int) -> dict:
         if arch not in _VALID_ARCHETYPES:
             arch = "FULLSCREEN"
         sc["archetype"] = arch
+        mode = str(sc.get("visual_mode") or "").strip().lower()
+        if mode not in {"hero", "flow", "comparison", "product_ui", "chart", "guide"}:
+            mode = {"FULLSCREEN": "hero", "FLOW": "flow",
+                    "SPLIT": "comparison", "RADIAL": "guide"}.get(arch, "hero")
+        sc["visual_mode"] = mode
+        if not isinstance(sc.get("source_refs"), list):
+            sc["source_refs"] = []
         coerced.append(sc)
     _ensure_archetype_diversity(coerced)
     data["scenes"] = coerced

@@ -6,6 +6,8 @@ from typing import NamedTuple
 
 from ..llm.client import LLMClient
 from ..llm.schemas import SceneCompositionPlan, Storyboard
+from ..render.hybrid_layers import empty_panel_frame_ids
+from ..config import get_settings
 
 log = logging.getLogger(__name__)
 
@@ -240,6 +242,24 @@ Minor (score 0.80):
   "suggestions": []
 }
 
+ГИБРИДНЫЕ СЛОИ SKETCH И PEEPS (критично):
+
+Если в user prompt указано «SKETCH: YES»:
+- Схема (узлы, стрелки, цепочка) уже будет нарисована hand-drawn
+  слоем фона (Mermaid).
+- НЕ считай ошибкой отсутствие в плане flow_node, card-узлов, стрелок,
+  повторяющих sketch.nodes/edges.
+- Оценивай заголовок, caption и 1–2 акцента, ДОПОЛНЯЮЩИХ схему.
+
+Если в user prompt указано «PEEPS: YES»:
+- Персонаж Open Peeps уже будет в кадре в координатах из storyboard.
+- НЕ считай ошибкой отсутствие ui_kind="character" или эмодзи-человека.
+- НЕ требуй character даже при style_profile="editorial_tech_comic",
+  если peeps уже есть.
+
+При наличии sketch/peeps фокусируйся на читаемости, отсутствии
+перекрытий и соответствии narration, а не на дублировании слоёв.
+
 ПОМНИ:
 - 0.85+ — редкость, только идеально.
 - 0.70..0.84 — нормальный «OK» план.
@@ -351,12 +371,37 @@ def _summarize_plan(plan: SceneCompositionPlan) -> dict:
 def critique_scene(llm, storyboard, scene_index, plan) -> CriticResult:
     scene = storyboard.scenes[scene_index]
     plan_summary = _summarize_plan(plan)
+    sketch = getattr(scene, "sketch", None)
+    peeps = getattr(scene, "peeps", None) or []
+    hybrid_lines = []
+    if sketch and getattr(plan, "render_sketch", None) is not False:
+        hybrid_lines.append(
+            "SKETCH: YES — схема будет на hand-drawn слое; "
+            "не требуй повторять её узлы/стрелки native-объектами."
+        )
+        hybrid_lines.append(
+            "SKETCH SPEC (сверяй с native plan и отмечай только недостающие детали): "
+            + json.dumps(sketch, ensure_ascii=False)
+        )
+    elif sketch:
+        hybrid_lines.append(
+            "SKETCH: NO — для этой сцены выбран native UI flow, потому что "
+            "карточки содержат важные вложенные детали. Не проси Mermaid-слой "
+            "и оценивай именно карточки, их содержимое и переходы."
+        )
+    if peeps:
+        hybrid_lines.append(
+            f"PEEPS: YES — персонажи Open Peeps уже в кадре "
+            f"({len(peeps)} шт.); не требуй character."
+        )
+    hybrid_block = ("\n".join(hybrid_lines) + "\n\n") if hybrid_lines else ""    
     user_msg = (
         f"SCENE: {scene.scene_id} — {scene.title}\n"
         f"Archetype: {scene.archetype}\n\n"
         f"NARRATION (текст диктора):\n{scene.narration}\n\n"
         f"KEY_POINTS: {json.dumps(scene.key_points, ensure_ascii=False)}\n\n"
         f"VISUAL_HINT (что хотел Script Writer):\n{scene.visual_hint}\n\n"
+        f"{hybrid_block}"
         f"PLAN (что нарисовал Scene Director — с координатами):\n"
         f"{json.dumps(plan_summary, ensure_ascii=False, indent=2)}\n\n"
         f"Оцени alignment. Верни JSON."
@@ -365,7 +410,8 @@ def critique_scene(llm, storyboard, scene_index, plan) -> CriticResult:
         {"role": "system", "content": CRITIC_SYSTEM_PROMPT},
         {"role": "user", "content": user_msg},
     ]
-    raw = llm.creative_json(messages)
+    cm = get_settings().llm_critic_model or None
+    raw = llm.creative_json(messages, model=cm, json_mode=cm is None)
     if not isinstance(raw, dict):
         raise RuntimeError(f"critic returned non-dict: {type(raw)}")
 

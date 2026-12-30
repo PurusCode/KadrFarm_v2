@@ -189,7 +189,7 @@ def _fetch_page(url: str, timeout: int = 12) -> Optional[str]:
 def _is_official(url: str, domains: list[str]) -> bool:
     """URL принадлежит официальному домену?"""
     if not domains:
-        return True  # нет whitelist — не фильтруем
+        return False  # без whitelist нельзя объявлять найденный сайт официальным
     try:
         from urllib.parse import urlparse
         host = (urlparse(url).hostname or "").lower()

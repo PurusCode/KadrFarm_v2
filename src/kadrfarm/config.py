@@ -19,6 +19,21 @@ class Settings(BaseSettings):
     llm_primary_base_url: str
     llm_primary_api_key: str = ""
     llm_primary_model: str
+    llm_script_model: str = ""
+    llm_critic_model: str = ""
+    llm_visual_model: str = ""
+    anthropic_base_url: str = "https://api.teamorouter.com"
+    anthropic_api_key: str = ""
+    kadr_sketch: int = 0
+    kadr_peeps: int = 0
+    kadr_undraw: int = 0
+    kadr_visual_qa: int = 0
+    kadr_visual_max_rounds: int = 2
+    kadr_design_qa: int = 1
+    kadr_design_strict: int = 0
+    kadr_geometry_qa: int = 1
+    kadr_geometry_strict: int = 0
+    kadr_numeric_strict: int = 1
     llm_secondary_base_url: str = "http://localhost:11434/v1"
     llm_secondary_api_key: str = "ollama"
     llm_secondary_model: str = "qwen2.5:14b-instruct"

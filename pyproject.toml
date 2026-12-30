@@ -16,12 +16,16 @@ dependencies = [
   "rich>=13.7",
   "youtube-transcript-api>=1.0",
   "ddgs>=9.0",           # DuckDuckGo search (бесплатно, без API key)
-  "trafilatura>=1.12",   # HTML → чистый текст (extraction)  
+  "trafilatura>=1.12",   # HTML → чистый текст (extraction) 
+  "PySocks>=1.7",   
 ]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0.0",
+]
+render = [
+  "playwright>=1.50,<2",
 ]
 tts = [
   "num2words==0.5.14",
@@ -38,6 +42,7 @@ tts = [
 
 [project.scripts]
 kadrfarm = "kadrfarm.cli:main"
+kadrfarm-sketch = "kadrfarm.sketch_stage:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

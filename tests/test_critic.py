@@ -21,7 +21,7 @@ class FakeLLMClient:
         self.critic_calls = 0
         self.s = settings or _FakeSettings()
 
-    def creative_json(self, messages):
+    def creative_json(self, messages, **kwargs):
         sys_prompt = messages[0]["content"] if messages else ""
         if "Director Critic" in sys_prompt or "alignment_score" in sys_prompt:
             self.critic_calls += 1
@@ -186,12 +186,12 @@ def test_critic_exception_graceful():
     sb = _make_storyboard()
 
     class FailCriticLLM(FakeLLMClient):
-        def creative_json(self, messages):
+        def creative_json(self, messages, **kwargs):
             sys_prompt = messages[0]["content"] if messages else ""
             if "Director Critic" in sys_prompt or "alignment_score" in sys_prompt:
                 self.critic_calls += 1
                 raise RuntimeError("critic failed (connection timeout)")
-            return super().creative_json(messages)
+            return super().creative_json(messages, **kwargs)
 
     llm = FailCriticLLM(sd_responses=[_make_plan_dict()])
     plan = make_scene_plan(llm, sb, 0, [], max_critic_retries=1)
@@ -205,7 +205,7 @@ def test_critic_recheck_exception_graceful():
     sb = _make_storyboard()
 
     class FailOnSecondCriticLLM(FakeLLMClient):
-        def creative_json(self, messages):
+        def creative_json(self, messages, **kwargs):
             sys_prompt = messages[0]["content"] if messages else ""
             if "Director Critic" in sys_prompt or "alignment_score" in sys_prompt:
                 self.critic_calls += 1
@@ -214,7 +214,7 @@ def test_critic_recheck_exception_graceful():
                             "issues": [{"severity": "critical", "text": "bad"}],
                             "suggestions": ["fix"]}
                 raise RuntimeError("recheck connection timeout")
-            return super().creative_json(messages)
+            return super().creative_json(messages, **kwargs)
 
     llm = FailOnSecondCriticLLM(sd_responses=[_make_plan_dict(), _make_plan_dict()])
     plan = make_scene_plan(llm, sb, 0, [], max_critic_retries=1)

@@ -1,13 +1,11 @@
 import re
 from typing import Annotated, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
+from ..numeric_evidence import contains_quantitative_claim
 
 _CONNECTOR_TYPES = {"arrow", "line", "connector"}
-_NUMERIC_RE = re.compile(r"\d")
-
-
 def _has_numeric(text: str) -> bool:
-    return bool(_NUMERIC_RE.search(text or ""))
+    return contains_quantitative_claim(text)
 
 
 class SpeechAnchor(BaseModel):
@@ -29,14 +27,16 @@ class SpeechAnchor(BaseModel):
 
 
 class StyleBible(BaseModel):
-    """Visual style profile for the whole video (P1f2 Comic Engine v1)."""
-    style_profile: Literal["editorial_tech_comic", "clean_explainer"] = "editorial_tech_comic"
+    """Video-wide design system. Legacy comic profiles remain readable."""
+    style_profile: Literal[
+        "sketch_infographic", "editorial_tech_comic", "clean_explainer"
+    ] = "sketch_infographic"
     palette: dict[str, str] = Field(default_factory=lambda: {
-        "ink": "#050a15",
-        "paper": "#f2eadb",
-        "blue": "#329cff",
-        "yellow": "#ffd43b",
-        "red": "#ec514b",
+        "ink": "#20242a",
+        "paper": "#f6f2e9",
+        "blue": "#3677a8",
+        "yellow": "#e9b949",
+        "red": "#c6534a",
     })
     character_id: str = "guide"
     character_appearance: str = "guide_default"
@@ -96,7 +96,10 @@ class ShapeObject(BaseModel):
         "stand", "pointing", "hands_up", "crossed", "working",
     ]] = None
     direction: Optional[Literal["horizontal", "vertical", "diagonal"]] = None
-    value: Optional[float] = None
+    value: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    # Required to render quantitative values/series. Must match a source_ref
+    # declared on the current StoryboardScene (or "transcript").
+    value_source_ref: Optional[str] = None
     values: Optional[list[float]] = None
     items: Optional[list[str]] = None
 
@@ -107,6 +110,9 @@ class ShapeObject(BaseModel):
                 raise ValueError("connector must provide both start_object_id and end_object_id")
         if self.shape_type == "ui" and not self.ui_kind:
             raise ValueError("shape_type='ui' requires ui_kind")
+        if self.values is not None:
+            if any(not isinstance(v, (int, float)) or not 0.0 <= float(v) <= 1.0 for v in self.values):
+                raise ValueError("quantitative UI values must be numeric in the 0..1 range")
         return self
 
 
@@ -213,6 +219,7 @@ class Shot(BaseModel):
     duration_ms: int = Field(ge=500)
     composition: Composition
     narration_text: Optional[str] = None
+    narration_source_refs: list[str] = Field(default_factory=list)
     speech_anchors: list[SpeechAnchor] = Field(default_factory=list)
     events: list[Event] = Field(default_factory=list)
 
@@ -229,6 +236,15 @@ class SceneCompositionPlan(BaseModel):
     shots: list[Shot] = Field(min_length=1)
     continuity_ref: Optional[ContinuityRef] = None
     notes: Optional[str] = None
+    peeps: list[dict] | None = None
+    # True = include Mermaid raster layer; False = prefer a richer native UI flow.
+    # None = automatic (legacy plans default to including the enabled layer).
+    render_sketch: bool | None = None
+    visual_mode: Optional[Literal[
+        "hero", "flow", "comparison", "product_ui", "chart", "guide"
+    ]] = None
+    layout_contract: Optional[dict] = None
+    style_bible: Optional[StyleBible] = None
 
     @model_validator(mode="after")
     def _shot_ids_unique(self):
@@ -247,7 +263,16 @@ class StoryboardScene(BaseModel):
     key_points: list[str] = Field(default_factory=list)
     visual_hint: Optional[str] = None
     archetype: Literal["FULLSCREEN", "SPLIT", "FLOW", "RADIAL"] = "FULLSCREEN"
-
+    visual_mode: Optional[Literal[
+        "hero", "flow", "comparison", "product_ui", "chart", "guide"
+    ]] = None
+    # Only references from this allow-list may authorize numeric visual claims.
+    # The special value "transcript" means the claim is explicitly supported
+    # by the source transcript, not independently verified by the web.
+    source_refs: list[str] = Field(default_factory=list)
+    sketch: dict | None = None      # Mermaid-спека: {layout, nodes, edges}
+    peeps: list[dict] | None = None # персонажи: [{id, seed, role, x, y}]
+    undraw: str | None = None       # legacy field; production path rejects it
 
 class Storyboard(BaseModel):
     title: str

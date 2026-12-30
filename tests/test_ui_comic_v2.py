@@ -13,15 +13,15 @@ def _sb_scene():
 
 def test_style_bible_defaults():
     sb = StyleBible()
-    assert sb.style_profile == "editorial_tech_comic"
-    assert sb.palette["ink"] == "#050a15"
-    assert sb.palette["paper"] == "#f2eadb"
+    assert sb.style_profile == "sketch_infographic"
+    assert sb.palette["ink"] == "#20242a"
+    assert sb.palette["paper"] == "#f6f2e9"
     assert sb.character_id == "guide"
 
 
 def test_storyboard_default_style_bible():
     sb = Storyboard(title="Test", scenes=[_sb_scene()])
-    assert sb.style_bible.style_profile == "editorial_tech_comic"
+    assert sb.style_bible.style_profile == "sketch_infographic"
 
 
 def test_storyboard_custom_style_bible():

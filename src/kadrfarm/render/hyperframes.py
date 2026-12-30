@@ -46,7 +46,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 #root {
-  position:relative; width:1920px; height:1080px; overflow:hidden;
+  position:relative; isolation:isolate; width:1920px; height:1080px; overflow:hidden;
   background: radial-gradient(ellipse 140% 100% at 20% 0%, var(--bg-2) 0%, var(--bg-1) 55%, var(--bg-0) 100%);
 }
 .grid-bg {
@@ -65,8 +65,8 @@ html, body {
 }
 .shot { position:absolute; inset:0; }
 .bg-layer { position:absolute; inset:0; z-index:1; }
-.connections { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:visible; }
-.fg-layer { position:absolute; inset:0; z-index:3; }
+.connections { position:absolute; inset:0; z-index:4; pointer-events:none; overflow:visible; }
+.fg-layer { position:absolute; inset:0; z-index:5; }
 .kf-bg, .kf-shape { position:absolute; }
 
 /* === Подписи у фигур === */
@@ -107,6 +107,7 @@ html, body {
   position:absolute; font-weight: 700; line-height: 1.18; text-align: center;
   letter-spacing: -0.01em; text-shadow: 0 3px 18px rgba(0,0,0,.65);
 }
+.kf-text.headline, .kf-text.label-pill, .kf-text.badge-pill { white-space:nowrap; }
 .kf-text.headline {
   font-weight: 800; letter-spacing: -0.02em;
   text-shadow: 0 6px 28px rgba(0,0,0,.75);
@@ -122,6 +123,12 @@ html, body {
   max-height: 220px;
   overflow: hidden;
   word-break: normal; overflow-wrap: break-word;
+}
+/* Short panel captions are labels, not full narration cards. */
+.kf-text.secondary-caption {
+  display:block; padding:0; margin:0; background:none; border:0; border-radius:0;
+  box-shadow:none; text-shadow:none; line-height:1.18; font-weight:700;
+  white-space:nowrap; overflow:visible;
 }
 .kf-caption-inner {
   display: block;
@@ -317,6 +324,18 @@ html, body {
 .kf-ui-progress .progress-fill {
   height: 100%; border-radius: 999px;
   box-shadow: 0 0 16px rgba(74,168,255,.5);
+}
+.kf-ui-progress .progress-indeterminate {
+  width: 28%;
+  animation: kf-progress-indeterminate 1.25s ease-in-out infinite alternate;
+  transform-origin: left center;
+}
+@keyframes kf-progress-indeterminate {
+  from { transform: translateX(-45%); }
+  to { transform: translateX(310%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kf-ui-progress .progress-indeterminate { animation: none; transform: translateX(110%); }
 }
 .kf-ui-progress .progress-label {
   margin-top: 12px; font-size: 22px; font-weight: 700; color: #eef4ff;
@@ -815,8 +834,11 @@ html, body {
   -webkit-text-stroke: 6px #050a15;
   paint-order: stroke fill;
   transform: rotate(-3deg);
+  transform-origin: center center;
   text-shadow: none;
   line-height: 1.05;
+  white-space: nowrap;
+  max-width: 100%;
 }
 /* === P1f2 Comic Engine v2 === */
 .kf-ui-speech-balloon {
@@ -908,6 +930,115 @@ html, body {
 
 CSS = _CSS_TEMPLATE.replace("__TOKENS__", _CSS_TOKENS)
 
+_SKETCH_THEME_CSS = r"""
+#root.sketch-infographic { background:var(--paper); color:var(--ink); }
+#root.sketch-infographic .grid-bg {
+  opacity:.22;
+  background-image: radial-gradient(rgba(32,36,42,.12) .8px, transparent .8px);
+  background-size: 18px 18px;
+}
+#root.sketch-infographic .vignette { background:linear-gradient(180deg,rgba(255,255,255,0),rgba(32,36,42,.035)); }
+#root.sketch-infographic .scene-fade { background:var(--paper); }
+#root.sketch-infographic .kf-text { text-shadow:none!important; color:var(--ink); }
+#root.sketch-infographic .kf-text.headline { font-family:Georgia,'Times New Roman',serif; font-weight:700; letter-spacing:-.02em; }
+#root.sketch-infographic .kf-text.caption-card {
+  background:rgba(255,255,255,.88); border:1.5px solid rgba(32,36,42,.32);
+  border-radius:14px; color:var(--ink); box-shadow:4px 5px 0 rgba(32,36,42,.10);
+}
+#root.sketch-infographic .kf-text.secondary-caption {
+  color:var(--ink); background:none; border:0; box-shadow:none; text-shadow:none;
+}
+#root.sketch-infographic .kf-text.label-pill,
+#root.sketch-infographic .kf-text.badge-pill {
+  color:var(--ink); background:rgba(255,255,255,.88); border:1px solid rgba(32,36,42,.3);
+  box-shadow:2px 3px 0 rgba(32,36,42,.08); text-shadow:none;
+}
+#root.sketch-infographic .kf-shape-label { color:var(--ink); background:rgba(255,255,255,.9); border:1px solid rgba(32,36,42,.22); box-shadow:none; }
+#root.sketch-infographic .kf-ui-phone { background:var(--paper); border-color:var(--ink); box-shadow:4px 5px 0 rgba(32,36,42,.12); }
+#root.sketch-infographic .kf-ui-phone .phone-screen { background:#fff; }
+#root.sketch-infographic .kf-ui-phone .phone-title { color:var(--ink); text-shadow:none; }
+#root.sketch-infographic .kf-ui-progress .progress-track { background:rgba(32,36,42,.12); box-shadow:none; }
+#root.sketch-infographic .kf-ui-progress .progress-fill { box-shadow:none; }
+#root.sketch-infographic .kf-ui-progress .progress-label,
+#root.sketch-infographic .kf-ui-icon-grid .grid-label,
+#root.sketch-infographic .kf-ui-chart-bars .chart-label { color:var(--ink); }
+#root.sketch-infographic .kf-ui-chart-bars .bars { background:rgba(255,255,255,.72); border:1px solid rgba(32,36,42,.18); }
+#root.sketch-infographic .kf-ui-stat { background:rgba(255,255,255,.9); border:1.5px solid rgba(32,36,42,.3); box-shadow:4px 5px 0 rgba(32,36,42,.10); }
+#root.sketch-infographic .kf-ui-stat .stat-value { text-shadow:none; }
+#root.sketch-infographic .kf-ui-stat .stat-label { color:rgba(32,36,42,.7); }
+#root.sketch-infographic .kf-ui-gauge { box-shadow:none; }
+#root.sketch-infographic .kf-ui-gauge .gauge-center { background:var(--paper); }
+#root.sketch-infographic .kf-ui-gauge .gauge-value { color:var(--ink); }
+#root.sketch-infographic .kf-ui-gauge .gauge-label { color:rgba(32,36,42,.7); }
+#root.sketch-infographic .kf-ui-icon { box-shadow:2px 3px 0 rgba(32,36,42,.12); }
+#root.sketch-infographic .kf-ui-icon-grid .grid-cell { box-shadow:1px 2px 0 rgba(32,36,42,.10); }
+/* Shared paper treatment for the core native UI primitives. */
+#root.sketch-infographic .kf-ui-card,
+#root.sketch-infographic .kf-ui-list-row,
+#root.sketch-infographic .kf-ui-chat,
+#root.sketch-infographic .kf-ui-search,
+#root.sketch-infographic .kf-ui-browser,
+#root.sketch-infographic .kf-ui-vedit,
+#root.sketch-infographic .kf-ui-panel-frame,
+#root.sketch-infographic .kf-ui-sound {
+  background:#fffdf8; color:var(--ink); border:1.5px solid rgba(32,36,42,.34);
+  box-shadow:3px 4px 0 rgba(32,36,42,.09);
+}
+#root.sketch-infographic .kf-ui-card .card-title,
+#root.sketch-infographic .kf-ui-list-row .row-title,
+#root.sketch-infographic .kf-ui-chat .chat-text,
+#root.sketch-infographic .kf-ui-phone .phone-title,
+#root.sketch-infographic .kf-ui-laptop .laptop-title,
+#root.sketch-infographic .kf-ui-watch .watch-title,
+#root.sketch-infographic .kf-ui-browser .bw-tab,
+#root.sketch-infographic .kf-ui-browser .bw-page-title,
+#root.sketch-infographic .kf-ui-panel-frame .panel-frame-label,
+#root.sketch-infographic .kf-ui-toggle .toggle-label { color:var(--ink); text-shadow:none; }
+#root.sketch-infographic .kf-ui-card .card-subtitle,
+#root.sketch-infographic .kf-ui-list-row .row-sub,
+#root.sketch-infographic .kf-ui-list-row .row-chevron,
+#root.sketch-infographic .kf-ui-search .search-text,
+#root.sketch-infographic .kf-ui-search .search-glyph,
+#root.sketch-infographic .kf-ui-browser .bw-lock,
+#root.sketch-infographic .kf-ui-browser .bw-page-url,
+#root.sketch-infographic .kf-ui-panel-frame .panel-frame-subtitle { color:rgba(32,36,42,.68); }
+#root.sketch-infographic .kf-ui-laptop .laptop-screen,
+#root.sketch-infographic .kf-ui-laptop .laptop-display,
+#root.sketch-infographic .kf-ui-watch .watch-case,
+#root.sketch-infographic .kf-ui-browser .bw-content,
+#root.sketch-infographic .kf-ui-browser .bw-addr,
+#root.sketch-infographic .kf-ui-browser .bw-tab { background:#fffdf8; }
+#root.sketch-infographic .kf-ui-laptop .laptop-base,
+#root.sketch-infographic .kf-ui-watch .watch-band,
+#root.sketch-infographic .kf-ui-browser .bw-chrome { background:#e9e3d8; }
+#root.sketch-infographic .kf-ui-laptop .laptop-screen,
+#root.sketch-infographic .kf-ui-watch .watch-case { border-color:var(--ink); box-shadow:3px 4px 0 rgba(32,36,42,.10); }
+#root.sketch-infographic .kf-ui-panel-frame { border-color:var(--ink); border-width:2px; border-radius:12px; }
+#root.sketch-infographic .kf-ui-character .character-label { color:var(--ink); background:#fffdf8; border-color:rgba(32,36,42,.25); }
+#root.sketch-infographic .kf-ui-timeline .tl-label { color:var(--ink); background:#fffdf8; border-color:rgba(32,36,42,.25); }
+#root.sketch-infographic .kf-ui-clock { background:#fffdf8; border-color:var(--ink); box-shadow:3px 4px 0 rgba(32,36,42,.10), inset 0 0 0 4px #e9e3d8; }
+#root.sketch-infographic .kf-ui-clock .clock-hand { background:var(--ink); }
+#root.sketch-infographic .kf-ui-clock .clock-label { color:var(--ink); }
+#root.sketch-infographic .kf-ui-calendar { background:#fffdf8; border-color:rgba(32,36,42,.28); box-shadow:3px 4px 0 rgba(32,36,42,.08); }
+#root.sketch-infographic .kf-ui-calendar .cal-head { background:#e9b949; color:var(--ink); }
+#root.sketch-infographic .kf-ui-calendar .cal-day { color:rgba(32,36,42,.72); }
+#root.sketch-infographic .kf-ui-calendar .cal-day.hl { background:#3677a8; color:#fff; box-shadow:none; }
+#root.sketch-infographic .kf-ui-desktop { background:#eee8de; border-color:var(--ink); box-shadow:3px 4px 0 rgba(32,36,42,.10); }
+#root.sketch-infographic .kf-ui-desktop .dt-icon-glyph,
+#root.sketch-infographic .kf-ui-desktop .dt-search { background:#fffdf8; border-color:rgba(32,36,42,.22); color:var(--ink); box-shadow:none; }
+#root.sketch-infographic .kf-ui-desktop .dt-icon-label,
+#root.sketch-infographic .kf-ui-desktop .dt-clock { color:var(--ink); text-shadow:none; }
+#root.sketch-infographic .kf-ui-desktop .dt-taskbar { background:#e4ddd2; border-color:rgba(32,36,42,.18); }
+#root.sketch-infographic .kf-ui-vedit .ve-topbar,
+#root.sketch-infographic .kf-ui-vedit .ve-preview-wrap,
+#root.sketch-infographic .kf-ui-vedit .ve-timeline { background:#e9e3d8; color:var(--ink); border-color:rgba(32,36,42,.18); }
+#root.sketch-infographic .kf-ui-vedit .ve-project { color:var(--ink); text-shadow:none; }
+#root.sketch-infographic .kf-ui-vedit .ve-preview { background:#fffdf8; box-shadow:inset 0 0 0 1px rgba(32,36,42,.22); }
+#root.sketch-infographic .kf-ui-speech-balloon,
+#root.sketch-infographic .kf-ui-narration-box { background:#fffdf8; color:var(--ink); border-color:rgba(32,36,42,.32); box-shadow:3px 4px 0 rgba(32,36,42,.08); }
+#root.sketch-infographic .kf-sketch-zone img { filter: drop-shadow(2px 3px 1px rgba(32,36,42,.10)); }
+"""
+
 
 def _esc(s):
     return html_mod.escape(str(s), quote=True)
@@ -998,8 +1129,8 @@ def _is_connector(obj):
     return isinstance(obj, ShapeObject) and obj.shape_type in ("line", "arrow", "connector")
 
 
-def _shape_div(obj, css_class="kf-shape"):
-    color = obj.color or TOKENS["accent"]
+def _shape_div(obj, css_class="kf-shape", default_color=None):
+    color = obj.color or default_color or TOKENS["accent"]
     radius = "50%" if obj.shape_type == "circle" else ("16px" if obj.width > 300 else "10px")
     style = (f"left:{obj.x:.0f}px;top:{obj.y:.0f}px;"
              f"width:{obj.width:.0f}px;height:{obj.height:.0f}px;"
@@ -1151,15 +1282,27 @@ def _ui_badge(obj: ShapeObject) -> str:
 
 
 def _ui_progress(obj: ShapeObject) -> str:
-    val = max(0.0, min(1.0, float(obj.value if obj.value is not None else 0.7)))
-    color = obj.color or "#4aa8ff"
+    value = obj.value
+    fill_html = ""
+    if value is not None:
+        val = max(0.0, min(1.0, float(value)))
+        fill_html = (
+            f'<div class="progress-fill" style="width:{val*100:.0f}%;'
+            f'background:{obj.color or "#4aa8ff"};"></div>'
+        )
+    else:
+        # Indeterminate motion communicates activity without inventing a
+        # percentage or implying a measured completion ratio.
+        fill_html = (
+            f'<div class="progress-fill progress-indeterminate" '
+            f'style="background:{obj.color or "#3677a8"};"></div>'
+        )
     label = _esc(obj.label or "")
     return (
         f'<div class="kf-ui kf-ui-progress" data-obj="{_esc(obj.object_id)}" '
         f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
         f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
-        f'<div class="progress-track"><div class="progress-fill" '
-        f'style="width:{val*100:.0f}%;background:{color};"></div></div>'
+        f'<div class="progress-track">{fill_html}</div>'
         + (f'<div class="progress-label">{label}</div>' if label else "")
         + f'</div>'
     )
@@ -1208,14 +1351,18 @@ def _ui_icon_grid(obj: ShapeObject) -> str:
 
 
 def _ui_chart_bars(obj: ShapeObject) -> str:
-    vals = obj.values or [0.3, 0.6, 0.5, 0.8, 0.4]
+    vals = obj.values
     color = obj.color or "#4aa8ff"
     label = _esc(obj.label or "")
-    bars = "".join(
-        f'<div class="bar" style="height:{max(0.05, min(1.0, float(v))) * 100:.0f}%;'
-        f'background:{color};"></div>'
-        for v in vals
-    )
+    if vals:
+        bars = "".join(
+            f'<div class="bar" style="height:{max(0.0, min(1.0, float(v))) * 100:.0f}%;'
+            f'background:{color};"></div>'
+            for v in vals
+        )
+    else:
+        # Empty axes communicate that there is no verified series; no dummy bars.
+        bars = '<div class="chart-empty">Нет подтверждённых данных</div>'
     return (
         f'<div class="kf-ui kf-ui-chart-bars" data-obj="{_esc(obj.object_id)}" '
         f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
@@ -1227,80 +1374,86 @@ def _ui_chart_bars(obj: ShapeObject) -> str:
 
 
 def _ui_chart_line(obj: ShapeObject) -> str:
-    vals = obj.values or [0.3, 0.5, 0.4, 0.8, 0.6]
+    vals = obj.values
     color = obj.color or "#4aa8ff"
     label = _esc(obj.label or "")
-    n = max(2, len(vals))
     w, h = obj.width, obj.height
     label_h = 34
     plot_h = max(10.0, h - label_h - 10)
     pad = 12
-    pts = []
-    for i, v in enumerate(vals):
-        vv = max(0.0, min(1.0, float(v)))
-        px = pad + (w - 2 * pad) * (i / max(1, n - 1))
-        py = pad + plot_h * (1.0 - vv)
-        pts.append(f"{px:.1f},{py:.1f}")
-    polyline = " ".join(pts)
-    dots = ""
-    for p in pts:
-        px, py = p.split(",")
-        dots += f'<circle cx="{px}" cy="{py}" r="6" fill="{color}" />'
+    if vals and len(vals) >= 2:
+        n = len(vals)
+        pts = []
+        for i, v in enumerate(vals):
+            vv = max(0.0, min(1.0, float(v)))
+            px = pad + (w - 2 * pad) * (i / max(1, n - 1))
+            py = pad + plot_h * (1.0 - vv)
+            pts.append(f"{px:.1f},{py:.1f}")
+        polyline = " ".join(pts)
+        dots = "".join(
+            f'<circle cx="{pt.split(",")[0]}" cy="{pt.split(",")[1]}" r="6" fill="{color}" />'
+            for pt in pts
+        )
+    else:
+        polyline = f"{pad},{plot_h+pad:.1f} {w-pad},{plot_h+pad:.1f}"
+        dots = '<text x="50%" y="50%" text-anchor="middle" fill="#777">Нет подтверждённых данных</text>'
     return (
-        f'<div class="kf-ui" data-obj="{_esc(obj.object_id)}" '
+        f'<div class="kf-ui kf-ui-chart-line" data-obj="{_esc(obj.object_id)}" '
         f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
         f'width:{w:.0f}px;height:{h:.0f}px;">'
         f'<svg width="{w:.0f}" height="{h:.0f}" viewBox="0 0 {w:.0f} {h:.0f}" '
-        f'style="background:rgba(8,16,34,.5);border-radius:14px;">'
+        f'style="background:rgba(255,255,255,.55);border:1px solid rgba(32,36,42,.16);border-radius:14px;">'
         f'<polyline points="{polyline}" fill="none" stroke="{color}" '
-        f'stroke-width="4" stroke-linecap="round" stroke-linejoin="round" '
-        f'style="filter: drop-shadow(0 0 8px {color});" />'
+        f'stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />'
         f'{dots}</svg>'
         + (f'<div style="position:absolute;left:0;right:0;bottom:2px;'
-           f'text-align:center;font-size:20px;font-weight:700;color:#eef4ff;">'
+           f'text-align:center;font-size:20px;font-weight:700;color:#20242a;">'
            f'{label}</div>' if label else "")
         + f'</div>'
     )
 
 
 def _ui_stat_card(obj: ShapeObject) -> str:
-    value = _esc(obj.label or "0")
+    value_text = _esc(obj.label or "")
     sub = _esc(obj.subtitle or "")
-    color = obj.color or "#4aa8ff"
-    n = max(1, len(str(obj.label or "")))
+    color = obj.color or "#3677a8"
+    n = max(1, len(value_text))
     w = float(obj.width or 400)
-    # авто-размер: чтобы надпись влезала в 2 строки
-    if n <= 8:
-        fs = 88
-    elif n <= 14:
-        fs = 64
-    elif n <= 20:
-        fs = 48
-    else:
-        fs = 36
-    # но не больше, чем позволяет ширина
+    fs = 88 if n <= 8 else 64 if n <= 14 else 48 if n <= 20 else 36
     fs = min(fs, max(22, int(w / n * 1.9)))
+    content = (f'<div class="stat-value" style="color:{color};font-size:{fs}px;">{value_text}</div>'
+               if value_text else "")
     return (
         f'<div class="kf-ui kf-ui-stat" data-obj="{_esc(obj.object_id)}" '
         f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
         f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;">'
-        f'<div class="stat-value" style="color:{color};font-size:{fs}px;">{value}</div>'
+        f'{content}'
         + (f'<div class="stat-label">{sub}</div>' if sub else "")
         + f'</div>'
     )
 
 
 def _ui_gauge(obj: ShapeObject) -> str:
-    val = max(0.0, min(1.0, float(obj.value if obj.value is not None else 0.75)))
-    color = obj.color or "#4aa8ff"
+    color = obj.color or "#3677a8"
     label = _esc(obj.label or "")
+    if obj.value is None:
+        return (
+            f'<div class="kf-ui kf-ui-gauge gauge-unverified" data-obj="{_esc(obj.object_id)}" '
+            f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
+            f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;'
+            f'border:10px solid rgba(32,36,42,.18);background:transparent;">'
+            f'<div class="gauge-center" style="background:transparent;">'
+            + (f'<div class="gauge-label">{label}</div>' if label else "")
+            + f'</div></div>'
+        )
+    val = max(0.0, min(1.0, float(obj.value)))
     deg = val * 360
     return (
         f'<div class="kf-ui kf-ui-gauge" data-obj="{_esc(obj.object_id)}" '
         f'style="left:{obj.x:.0f}px;top:{obj.y:.0f}px;'
         f'width:{obj.width:.0f}px;height:{obj.height:.0f}px;'
         f'background: conic-gradient(from -90deg, {color} 0deg {deg:.0f}deg, '
-        f'#2a3a52 {deg:.0f}deg 360deg);">'
+        f'rgba(32,36,42,.16) {deg:.0f}deg 360deg);">'
         f'<div class="gauge-center">'
         f'<div class="gauge-value">{int(val*100)}%</div>'
         + (f'<div class="gauge-label">{label}</div>' if label else "")
@@ -2094,7 +2247,47 @@ def _render_primitive(obj: PrimitiveObject) -> str:
     )
 
 
-def _text_div(obj):
+def _hex_relative_luminance(value: str) -> float | None:
+    """WCAG relative luminance for a CSS #RRGGBB color."""
+    import re as _re
+    if not isinstance(value, str) or not _re.fullmatch(r"#[0-9A-Fa-f]{6}", value.strip()):
+        return None
+    channels = [int(value[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    linear = [
+        channel / 12.92 if channel <= 0.04045
+        else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in channels
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ratio(foreground: str, background: str) -> float:
+    fg = _hex_relative_luminance(foreground)
+    bg = _hex_relative_luminance(background)
+    if fg is None or bg is None:
+        return 0.0
+    lighter, darker = max(fg, bg), min(fg, bg)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def _sketch_theme_text_color(color: str | None, palette: dict, font_size: int) -> str:
+    """Ensure every explicit text color remains readable on the paper canvas.
+
+    Old Scene Director plans often carry dark-theme near-white text (#eef4ff).
+    Inline styles outrank the theme CSS, so the renderer must normalize these
+    colors before emitting HTML. Accent colors are preserved only when their
+    contrast is sufficient for the actual text size.
+    """
+    ink = palette.get("ink", "#20242a")
+    paper = palette.get("paper", "#f6f2e9")
+    requested = str(color or ink).strip()
+    minimum = 3.0 if int(font_size or 48) >= 24 else 4.5
+    if _contrast_ratio(requested, paper) < minimum:
+        return ink
+    return requested
+
+
+def _text_div(obj, palette=None, sketch_theme=False, is_narration_caption=None):
     text = str(obj.content.text or "")
     size = int(obj.font_size or 48)
     role = obj.role
@@ -2110,12 +2303,19 @@ def _text_div(obj):
             size = min(size, 34)
         elif n > 70:
             size = min(size, 40)
-    color = obj.color or TOKENS["text"]
-    if role == "kinetic" and not obj.color:
-        color = "#ffdd55"
-    # если цвет слишком тёмный — на тёмном фоне не виден, форсим светлый
-    if _is_dark_color(color):
-        color = "#eef4ff"
+    palette = palette or {}
+    if sketch_theme:
+        color = obj.color or palette.get("ink", "#20242a")
+        if role == "kinetic" and not obj.color:
+            color = palette.get("yellow", "#e9b949")
+        color = _sketch_theme_text_color(color, palette, size)
+    else:
+        color = obj.color or TOKENS["text"]
+        if role == "kinetic" and not obj.color:
+            color = "#ffdd55"
+        # On the legacy dark theme, force dark text to a light contrast color.
+        if _is_dark_color(color):
+            color = "#eef4ff"
     if role in ("headline", "title"):
         cls = "kf-text headline"
     elif role == "kinetic":
@@ -2124,12 +2324,16 @@ def _text_div(obj):
         cls = "kf-text label-pill"
     elif role == "badge":
         cls = "kf-text badge-pill"
+    elif role == "caption" and is_narration_caption is False:
+        cls = "kf-text secondary-caption"
     else:
         cls = "kf-text caption-card"
+    fit_roles = {"headline", "title", "kinetic", "label", "badge"}
+    fit_attr = ' data-kf-fit="width"' if role in fit_roles or cls == "kf-text secondary-caption" else ""
     style = (f"left:{obj.x:.0f}px;top:{obj.y:.0f}px;width:{obj.width:.0f}px;"
              f"font-size:{size}px;color:{color};")
 
-    # caption-card: разбить на слова (spans), чтобы делать word-by-word reveal
+    # Only the main narration caption is split into words for speech-paced reveal.
     if cls == "kf-text caption-card":
         words = [w for w in text.split() if w]
         if len(words) > 1:
@@ -2139,10 +2343,10 @@ def _text_div(obj):
             )
             inner = f'<span class="kf-caption-inner">{spans}</span>'
             return (
-                f'<div class="{cls}" data-obj="{_esc(obj.object_id)}" '
+                f'<div class="{cls}" data-obj="{_esc(obj.object_id)}"{fit_attr} '
                 f'style="{style}">{inner}</div>'
             )
-    return f'<div class="{cls}" data-obj="{_esc(obj.object_id)}" style="{style}">{_esc(text)}</div>'
+    return f'<div class="{cls}" data-obj="{_esc(obj.object_id)}"{fit_attr} style="{style}">{_esc(text)}</div>'
 
 
 def _build_connectors(shot: Shot, shot_idx: int):
@@ -2318,11 +2522,112 @@ def _is_svg_primitive(obj) -> bool:
         and obj.primitive_type in ("line", "polyline", "polygon", "path")
     )
 
+def _inject_layers(html: str, plan) -> str:
+    """Insert generated raster layers inside #root at explicit z-index levels."""
+    import base64
+    from pathlib import Path
+    from ..config import get_settings
+
+    s = get_settings()
+    scene_id = plan.scene_id
+    peeps = getattr(plan, "peeps", None) or []
+    root = Path(s.root).resolve()
+    assets = root / "assets"
+    tags = []
+
+    def data_uri(p: Path) -> str:
+        ext = p.suffix.lower().lstrip(".") or "png"
+        mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+                "svg": "image/svg+xml"}.get(ext, "image/png")
+        return f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode('ascii')}"
+
+    # KADR_UNDRAW is intentionally ignored by this production renderer.
+    # Legacy .env values must not break scenes that do not request unDraw.
+
+    if s.kadr_sketch == 1 and getattr(plan, "render_sketch", None) is not False:
+        p = assets / "sketch" / f"{scene_id}.png"
+        if p.is_file() and p.stat().st_size > 0:
+            is_sketch_theme = (
+                getattr(getattr(plan, "style_bible", None), "style_profile", "")
+                == "sketch_infographic"
+            )
+            if is_sketch_theme:
+                zones = (getattr(plan, "layout_contract", None) or {}).get("zones") or {}
+                zone = zones.get("sketch") or zones.get("main_visual")
+                if not isinstance(zone, dict):
+                    raise RuntimeError(f"Sketch zone missing for scene {scene_id}")
+                left, top = int(zone["x"]), int(zone["y"])
+                width, height = int(zone["width"]), int(zone["height"])
+                tags.append(
+                    f'<div class="kf-sketch-zone" aria-hidden="true" '
+                    f'style="position:absolute;left:{left}px;top:{top}px;'
+                    f'width:{width}px;height:{height}px;z-index:2;'
+                    f'display:flex;align-items:center;justify-content:center;'
+                    f'pointer-events:none;overflow:hidden;">'
+                    f'<img src="{data_uri(p)}" style="width:100%;height:100%;'
+                    f'object-fit:contain;display:block;"></div>'
+                )
+            else:
+                tags.append(
+                    f'<img aria-hidden="true" src="{data_uri(p)}" '
+                    f'style="position:absolute;inset:0;width:100%;height:100%;'
+                    f'object-fit:contain;z-index:2;pointer-events:none;">'
+                )
+
+    if s.kadr_peeps == 1:
+        for peep in peeps:
+            if peep.get("_skip"):
+                continue
+            peep_id = str(peep.get("id") or "")
+            if not peep_id or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in peep_id):
+                raise ValueError(f"Unsafe Open Peeps id in scene {scene_id}: {peep_id!r}")
+            p = assets / "peeps" / f"{peep_id}_{scene_id}.png"
+            if p.is_file() and p.stat().st_size > 0:
+                x = max(0.0, min(1.0, float(peep.get("x", 0.5)))) * 100
+                y = max(0.0, min(1.0, float(peep.get("y", 0.5)))) * 100
+                tags.append(
+                    f'<img aria-hidden="true" src="{data_uri(p)}" '
+                    f'style="position:absolute;left:{x:.2f}%;top:{y:.2f}%;width:14%;'
+                    f'height:auto;transform:translate(-50%,-50%);'
+                    f'z-index:3;pointer-events:none;">'
+                )
+
+    if tags:
+        marker = '<div class="grid-bg"></div>'
+        if marker not in html:
+            raise RuntimeError("HyperFrames root marker missing; hybrid layers were not injected")
+        html = html.replace(marker, marker + "\n  " + "\n  ".join(tags), 1)
+    return html
+
+def _plan_palette(plan):
+    """Return a validated, CSS-safe palette from the plan's StyleBible."""
+    import re as _re
+    style = getattr(plan, "style_bible", None)
+    raw = getattr(style, "palette", None) or {}
+    defaults = {"ink": "#20242a", "paper": "#f6f2e9", "blue": "#3677a8",
+                "yellow": "#e9b949", "red": "#c6534a"}
+    safe = dict(defaults)
+    for key in defaults:
+        value = raw.get(key) if isinstance(raw, dict) else None
+        if isinstance(value, str) and _re.fullmatch(r"#[0-9A-Fa-f]{6}", value.strip()):
+            safe[key] = value.strip()
+    return safe
+
 
 def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
     total_ms = sum(s.duration_ms for s in plan.shots)
     total_s = total_ms / 1000.0
     comp_id = _esc(plan.scene_id)
+    palette = _plan_palette(plan)
+    style_profile = getattr(getattr(plan, "style_bible", None), "style_profile", "")
+    sketch_theme = style_profile == "sketch_infographic"
+    theme_class = "sketch-infographic" if sketch_theme else ""
+    theme_style = (
+        f"--ink:{palette['ink']};--paper:{palette['paper']};--blue:{palette['blue']};"
+        f"--yellow:{palette['yellow']};--red:{palette['red']};"
+    ) if sketch_theme else ""
+    theme_css = _SKETCH_THEME_CSS if sketch_theme else ""
+    auto_headline_color = palette["ink"] if sketch_theme else "#eef4ff"
     all_shots_html = []
     all_gsap = []
     cursor_s = 0.0
@@ -2338,7 +2643,7 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
         if not has_headline and plan.title:
             fg_texts.append(
                 f'<div class="kf-text headline" data-obj="auto_headline" '
-                f'style="left:100px;top:60px;width:1720px;font-size:72px;color:#eef4ff;">'
+                f'style="left:100px;top:60px;width:1720px;font-size:72px;color:{auto_headline_color};">'
                 f'{_esc(plan.title)}</div>')
 
         for obj in shot.composition.objects:
@@ -2348,17 +2653,26 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
                 if isinstance(obj, ShapeObject) and obj.shape_type == "ui":
                     bg_parts.append(_render_ui(obj))
                 else:
-                    bg_parts.append(_shape_div(obj, "kf-bg"))
+                    bg_parts.append(_shape_div(obj, "kf-bg", palette["blue"] if sketch_theme else None))
                 continue
             if isinstance(obj, TextObject):
-                fg_texts.append(_text_div(obj))
+                narration_text = str(shot.narration_text or "").strip()
+                text_value = str(obj.content.text or "").strip()
+                is_main_caption = (
+                    obj.role == "caption"
+                    and (obj.object_id == "caption" or (narration_text and text_value == narration_text))
+                )
+                fg_texts.append(_text_div(
+                    obj, palette=palette, sketch_theme=sketch_theme,
+                    is_narration_caption=is_main_caption if obj.role == "caption" else None,
+                ))
             elif isinstance(obj, PrimitiveObject):
                 fg_shapes.append(_render_primitive(obj))
             elif isinstance(obj, ShapeObject):
                 if obj.shape_type == "ui":
                     fg_shapes.append(_render_ui(obj))
                 else:
-                    fg_shapes.append(_shape_div(obj))
+                    fg_shapes.append(_shape_div(obj, default_color=palette["blue"] if sketch_theme else None))
 
         defs, conn_groups = _build_connectors(shot, shot_idx)
         defs_html = f"<defs>{''.join(defs)}</defs>" if defs else ""
@@ -2377,15 +2691,18 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
             target = obj_by_id.get(ev.target_object_id)
             if target is None:
                 continue
-            # Fix 4b: если target — caption с >1 словом, show/fade-событие пропускаем.
-            # Родительский div остаётся с opacity 1 (по умолчанию CSS), а слова
-            # анимируются через word-by-word (блок ниже). Без этого show-event
-            # держит родителя в opacity 0 до start_ms (обычно 1200-1800 мс) →
-            # весь caption невидим в начале шота.
-            if (isinstance(target, TextObject) and target.role == "caption"
-                    and ev.action in ("show", "fade")
-                    and len(str(target.content.text or "").split()) > 1):
-                event_targets.add(ev.target_object_id)  # пометить, чтобы auto-show пропустил
+            narration_text = str(shot.narration_text or "").strip()
+            target_text = str(target.content.text or "").strip() if isinstance(target, TextObject) else ""
+            is_narration_caption = (
+                isinstance(target, TextObject)
+                and target.role == "caption"
+                and len(target_text.split()) > 1
+                and (target.object_id == "caption" or (narration_text and target_text == narration_text))
+            )
+            if is_narration_caption and ev.action in ("show", "fade"):
+                # The narration caption is revealed word-by-word below. Other
+                # panel captions must keep their own event timing.
+                event_targets.add(ev.target_object_id)
                 continue
             if _is_connector(target):
                 code = _connector_draw_gsap(ev, shot_dom_id, cursor_s)
@@ -2425,58 +2742,69 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
                                 f'{{opacity:1, y:0, duration:0.45, ease:"power2.out"}}, {t:.3f});')
             auto_idx += 1
 
-        # Word-by-word reveal для caption: слова появляются пропорционально длине
-        caption_obj = None
-        for o in shot.composition.objects:
-            if isinstance(o, TextObject) and o.role == "caption":
-                caption_obj = o
-                break
-        if caption_obj is not None:
-            words = [w for w in str(caption_obj.content.text or "").split() if w]
-            if len(words) > 1:
-                cap_event = None
-                for ev in shot.events:
-                    if ev.target_object_id == caption_obj.object_id and ev.action in ("show", "fade"):
-                        cap_event = ev
-                        break
-                if cap_event is not None:
-                    # Fix 4: привязка к реальному началу WAV. Pipeline pad-ит в КОНЕЦ (apad),
-                    # значит аудио стартует с 0. speech_anchor.start_ms — догадка LLM (~1.5с)
-                    # и даёт лаг. Игнорируем, стартуем сразу.
-                    start_ms = 100
-                    end_ms = max(start_ms + 100, shot.duration_ms - 300)  # 300 = audio pad
-                    if end_ms > start_ms:
-                        weights = [len(w) for w in words]
-                        total = sum(weights) or 1
-                        cum = 0
-                        for i, w in enumerate(words):
-                            word_start_ms = start_ms + (cum / total) * (end_ms - start_ms)
-                            cum += weights[i]
-                            t_word = cursor_s + word_start_ms / 1000.0
-                            sel = (
-                                f"#{shot_dom_id} [data-obj='{caption_obj.object_id}'] "
-                                f"[data-word-index='{i}']"
-                            )
-                            all_gsap.append(
-                                f'tl.to("{sel}", {{opacity:1, duration:0.2, '
-                                f'ease:"power1.out"}}, {t_word:.3f});'
-                            )
-                else:
-                    # caption без явного show/fade: показать все слова сразу.
-                    # Защита от UnboundLocalError: start_ms/end_ms не определены в этой ветке.
-                    sel = f"#{shot_dom_id} [data-obj='{caption_obj.object_id}'] .kf-word"
-                    all_gsap.append(f'gsap.set("{sel}", {{opacity:1}});')
+        # Reveal every multi-word caption. Only the narration caption uses a
+        # speech-paced word timeline. Panel notes/labels reveal as a whole at
+        # their own show/fade event; otherwise they stay transparent forever.
+        caption_objects = [
+            obj for obj in shot.composition.objects
+            if isinstance(obj, TextObject) and obj.role == "caption"
+        ]
+        narration_text = str(shot.narration_text or "").strip()
+        for caption_obj in caption_objects:
+            text_value = str(caption_obj.content.text or "").strip()
+            is_narration_caption = (
+                caption_obj.object_id == "caption"
+                or (narration_text and text_value == narration_text)
+            )
+            if not is_narration_caption:
+                # Secondary captions are plain text labels and reveal as a
+                # single object through their own show/fade event.
+                continue
+            words = [word for word in text_value.split() if word]
+            if len(words) <= 1:
+                continue
+
+            selector = f"#{shot_dom_id} [data-obj='{caption_obj.object_id}'] .kf-word"
+            cap_event = next((
+                ev for ev in shot.events
+                if ev.target_object_id == caption_obj.object_id
+                and ev.action in ("show", "fade")
+            ), None)
+            if cap_event is None:
+                # No explicit event: ordinary auto-show handles the parent.
+                all_gsap.append(f'gsap.set("{selector}", {{opacity:1}});')
+                continue
+
+            # WAV starts at 0; Pipeline pads only at the end. Use the actual
+            # audio window, not the LLM's approximate speech-anchor timestamp.
+            start_ms = 100
+            end_ms = max(start_ms + 100, shot.duration_ms - 300)
+            weights = [len(word) for word in words]
+            total = sum(weights) or 1
+            cumulative = 0
+            for word_index, word in enumerate(words):
+                word_start_ms = start_ms + (cumulative / total) * (end_ms - start_ms)
+                cumulative += weights[word_index]
+                t_word = cursor_s + word_start_ms / 1000.0
+                word_selector = (
+                    f"#{shot_dom_id} [data-obj='{caption_obj.object_id}'] "
+                    f"[data-word-index='{word_index}']"
+                )
+                all_gsap.append(
+                    f'tl.to("{word_selector}", {{opacity:1, duration:0.2, '
+                    f'ease:"power1.out"}}, {t_word:.3f});'
+                )
 
         cursor_s += shot_dur_s
 
     gsap_block = "\n  ".join(all_gsap)
     fade_out_start = max(0.0, total_s - 0.15)
-    return f"""<!doctype html>
+    html = f"""<!doctype html>
 <html><head><meta charset="utf-8">
 <script src="gsap.min.js"></script>
-<style>{CSS}</style></head>
+<style>{CSS}{theme_css}</style></head>
 <body>
-<div id="root" data-composition-id="{comp_id}" data-width="{FRAME_W}" data-height="{FRAME_H}"
+<div id="root" class="{theme_class}" style="{theme_style}" data-composition-id="{comp_id}" data-width="{FRAME_W}" data-height="{FRAME_H}"
      data-duration="{total_s:.3f}" data-fps="{fps}">
   <div class="grid-bg"></div>
   {"".join(all_shots_html)}
@@ -2488,6 +2816,28 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
   const compId = "{comp_id}";
   const totalDuration = {total_s:.3f};
   window.__timelines = window.__timelines || {{}};
+  // Final browser-metric guard: actual glyph widths can differ from the
+  // deterministic Python estimate. Fit one-line objects before GSAP starts.
+  function kfFitTextToWidth() {{
+    document.querySelectorAll('[data-kf-fit="width"]').forEach((el) => {{
+      const base = parseFloat(getComputedStyle(el).fontSize) || 48;
+      const min = Math.max(14, Math.floor(base * 0.62));
+      const target = Math.max(1, el.clientWidth - 18);
+      let low = min, high = Math.floor(base), best = min;
+      while (low <= high) {{
+        const mid = Math.floor((low + high) / 2);
+        el.style.fontSize = mid + 'px';
+        if (el.scrollWidth <= target) {{ best = mid; low = mid + 1; }}
+        else {{ high = mid - 1; }}
+      }}
+      el.style.fontSize = best + 'px';
+      if (el.scrollWidth > target) el.dataset.kfFitOverflow = 'true';
+    }});
+  }}
+  kfFitTextToWidth();
+  if (document.fonts && document.fonts.ready) {{
+    document.fonts.ready.then(kfFitTextToWidth);
+  }}
   if (typeof gsap === 'undefined') {{ console.error('[kadrfarm] GSAP missing'); throw new Error('GSAP missing'); }}
   const tl = gsap.timeline({{ paused: true }});
   tl.fromTo(".scene-fade", {{opacity: 1}}, {{opacity: 0, duration: 0.15, ease: "power1.out"}}, 0);
@@ -2498,6 +2848,7 @@ def build_composition_html(plan: SceneCompositionPlan, fps: int = 25) -> str:
 }})();
 </script>
 </body></html>"""
+    return _inject_layers(html, plan)
 
 
 def _ensure_gsap_file(assets_dir: Path) -> Path:

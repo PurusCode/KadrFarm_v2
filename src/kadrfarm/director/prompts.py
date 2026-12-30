@@ -222,11 +222,16 @@ SCENE_SYSTEM_PROMPT = f"""Ты — Scene Director в KadrFarm. Возвраща�
 
     Если в сцене только show — она будет выглядеть статичной.
 
-13. ЧИСЛОВОЙ ТЕКСТ. Если в тексте есть цифры — добавь source_refs.
-    Лучше избегай цифр.
-
-    Исключение: бренды с версией (iOS 27.3, GPT-4, Windows 11) — цифры
-    в названии допустимы без source_refs (это не статистика, а название).
+13. ЧИСЛОВЫЕ УТВЕРЖДЕНИЯ. Любое количественное утверждение (процент,
+    длительность, количество, дата, сравнение) должно иметь content.source_refs
+    или content.text_source_ref, входящий в source_refs текущей сцены.
+    В narration_text используй narration_source_refs по тому же правилу.
+    Для quantitative UI (gauge/progress/stat_card/chart_bars/chart_line)
+    обязательно value_source_ref из source_refs текущей сцены.
+    Идентификаторы версий продукта (iOS 27.3, Windows 11, GPT-5.2) — не
+    статистика, но должны точно совпадать с исходным контекстом.
+    Само наличие source_ref не доказывает конкретное значение: если источник
+    не подтверждает показатель, удали число или количественный объект.
 
 14. SPEECH_ANCHORS + СОБЫТИЯ.
 
@@ -552,13 +557,19 @@ SCENE_SYSTEM_PROMPT = f"""Ты — Scene Director в KadrFarm. Возвраща�
     Если в user prompt есть блок STYLE_BIBLE — используй его как визуальный
     контракт:
 
-    - palette — цвета палитры. Используй ТОЛЬКО цвета из палитры
-      (ink=#050a15, paper=#f2eadb, blue=#329cff, yellow=#ffd43b, red=#ec514b).
-      Не придумывай свои hex.
-    - character_id — id персонажа (обычно "guide"). Используй ОДИН и тот же
-      character во всём ролике с одним label. Не меняй цвет головы (жёлтый)
-      и тела (синий) — задавай только emotion и pose.
+    - palette — цвета палитры. Используй ТОЛЬКО фактические hex-значения,
+      переданные в STYLE_BIBLE. Не подставляй старые цвета по памяти.
+    - character_id — id повторяющегося проводника. При sketch_infographic
+      персонаж опционален и размещается только в zone guide; не создавай
+      отдельного персонажа в каждом кадре без смысловой причины.
     - recurring_motif — если задан, включай его в сцены где уместно.
+
+    Если style_profile = "sketch_infographic":
+    - Бумажный фон, тёмный ink-текст и тонкие контуры.
+    - Используй palette из STYLE_BIBLE для каждого основного цвета.
+    - Не используй speech_balloon, narration_box, sfx_burst, speed_lines,
+      halftone_bg как обязательные элементы. Не делай комиксную раскладку.
+    - Предпочитай простые SVG-примитивы, ясную схему, понятный UI и воздух.
 
     Если STYLE_BIBLE нет — работай по старым правилам (палитра из rule 4).
 
@@ -569,23 +580,121 @@ SCENE_SYSTEM_PROMPT = f"""Ты — Scene Director в KadrFarm. Возвраща�
     - Используй sfx_burst вместо sound_bubble для сильных звуков
     - speed_lines и halftone_bg — для фона динамичных сцен
 
-Проверь все 20 пунктов перед ответом.
+21. ГИБРИДНЫЕ СЛОИ — SKETCH.
+
+    Если в блоке «ТЕКУЩАЯ СЦЕНА» есть `sketch: {{...}}` — схема УЖЕ будет
+    нарисована hand-drawn слоем фона (Mermaid). Ты НЕ дублируешь её
+    объектами.
+
+    ❌ НЕ рисуй flow_node / карточки-узлы / цепочки «A → B → C» из
+       shape+arrow, повторяющие sketch.nodes и sketch.edges.
+    ❌ Не дублируй текст sketch.nodes[].label как заголовки карточек.
+    ✅ Оставляй:
+       - headline (обязательно, правило 1);
+       - caption / narration_box (правило 2);
+       - максимум 1–2 акцента, ДОПОЛНЯЮЩИХ схему (stat_card с итогом,
+         gauge, badge, icon).
+    ✅ Если sketch.layout = "stat" — один крупный объект (gauge, stat_card,
+       chart_line), больше ничего, кроме headline+caption.
+    ✅ Если sketch.layout = "compare" — колонки уже на слое sketch, свои
+       панели не рисуй; оставь заголовок и по одной подписи сверху.
+    ✅ Если sketch.layout = "flow" — узлы и стрелки уже на sketch-слое.
+       Заголовок + caption; строку запроса (если нужна) размещай только
+       в отдельной зоне query_bar. Не рисуй над узлами повторные галочки,
+       маркеры, стрелки, бейджи или карточки. Область sketch — свободная
+       от любых нативных foreground-объектов: схема должна быть главным
+       и самым крупным визуалом сцены.
+
+    Итог: для сцены со sketch-слоем — МИНИМУМ объектов. Правило 5 (максимум
+    смысловых объектов) трактуется мягче: приоритет — «не дублировать».
+
+22. ГИБРИДНЫЕ СЛОИ — PEEPS.
+
+    Если в блоке «ТЕКУЩАЯ СЦЕНА» есть `peeps: [{{id, seed, x, y}}, ...]` —
+    рисованный персонаж Open Peeps уже будет в кадре в координатах
+    (x * 1920, y * 1080) с шириной ~14% кадра.
+
+    ❌ НЕ используй ui_kind="character" — это дубль.
+    ❌ НЕ рисуй «человечка» из эмодзи-головы + подписи (круг с 😟/😐 и
+       label «Пользователь») — тоже дубль.
+    ❌ Не ставь крупные объекты (card, stat_card, gauge, phone,
+       panel_frame) в радиусе 250 px от точки (x * 1920, y * 1080) —
+       перекроют персонажа.
+    ✅ Если у персонажа есть реплика в narration_text — можно поставить
+       speech_balloon РЯДОМ (не поверх): x_balloon = x_peep ± 0.15,
+       y ≈ y_peep - 0.2.
+    ✅ Персонаж — только слой peeps; ты рисуешь всё остальное.
+
+23. LAYOUT CONTRACT. В user prompt будет передан layout_contract с named zones.
+    Размещай headline/title строго внутри зоны title, caption/narration — внутри
+    зоны caption, основную схему и большие объекты — внутри main_visual.
+    Дополнительные объекты/персонаж используй только внутри support_* или guide.
+    Не пересекай зоны title и caption. Координаты — абсолютные пиксели 1920x1080.
+
+24. ЧИСЛОВЫЕ ДОКАЗАТЕЛЬСТВА. В shot используй narration_source_refs для
+    цифровых данных в narration_text. В TextContent используй source_refs.
+    В ShapeObject количественного типа используй value_source_ref.
+    В качестве ID разрешены только значения из source_refs текущей сцены.
+    Наличие цифр в одном тексте НЕ является доказательством для другого объекта.
+
+25. НОВЫЙ ФОРМАТ sketch_infographic.
+    При style_profile="sketch_infographic" не создавай комиксную рамку/баллоны
+    без смысловой необходимости. Каждый кадр — одна главная мысль, не более
+    одного главного графического приёма. Свободное место — это допустимый
+    элемент дизайна, не заполняй его декоративными карточками.
+
+Проверь все 25 пунктов перед ответом.
 """
 
 def build_scene_user_prompt(storyboard: dict, scene_index: int, completed_plans: list[dict]) -> str:
     import json
     scene = storyboard["scenes"][scene_index]
     style_bible = storyboard.get("style_bible") or {}
+    sketch = scene.get("sketch")
+    peeps = scene.get("peeps") or []
+
+    from ..render.visual_layout import build_layout_contract
+    layout_contract = build_layout_contract(
+        scene, sketch_active=bool(sketch), peeps_active=bool(peeps)
+    )
     parts = [
         f"АРХЕТИП текущей сцены: {scene.get('archetype', 'FULLSCREEN')}",
+        f"VISUAL_MODE: {layout_contract['mode']}",
+        "LAYOUT_CONTRACT (обязательные области, 1920x1080 px):",
+        json.dumps(layout_contract, ensure_ascii=False, indent=2),
+        "Размещай каждый основной объект только в подходящей named zone.",
+        "Не пересекай title/caption и не размещай крупные объекты поверх sketch/guide.",
+        "Числа: у Shot narration_text добавь narration_source_refs; у TextContent — source_refs; "
+        "у количественных UI — value_source_ref. Только ID из source_refs текущей сцены.",
         "",
     ]
+
+    if sketch or peeps:
+        parts.append("ГИБРИДНЫЕ СЛОИ В ТЕКУЩЕЙ СЦЕНЕ:")
+        if sketch:
+            parts.append(
+                "  • sketch: ДА — схема будет нарисована hand-drawn слоем "
+                "фона (Mermaid). НЕ дублируй её узлами/стрелками (правило 21)."
+            )
+        if peeps:
+            coords = ", ".join(
+                f"id={p.get('id')!r} x={p.get('x')} y={p.get('y')}"
+                for p in peeps
+            )
+            parts.append(
+                f"  • peeps: ДА — персонажи Open Peeps уже будут в кадре "
+                f"({coords}). НЕ используй character, НЕ рисуй эмодзи-"
+                "персонажа (правило 22)."
+            )
+        parts.append("")
+
     if style_bible:
         parts.extend([
             "STYLE_BIBLE (визуальный контракт ролика):",
             json.dumps(style_bible, ensure_ascii=False, indent=2),
             "",
         ])
+
     parts.extend([
         "STORYBOARD:",
         json.dumps(storyboard, ensure_ascii=False, indent=2),
@@ -593,11 +702,27 @@ def build_scene_user_prompt(storyboard: dict, scene_index: int, completed_plans:
         f"ТЕКУЩАЯ СЦЕНА: {scene['scene_id']} — {scene.get('title','')}",
         f"Цель сцены: {scene.get('goal','')}",
         f"Текст диктора (narration): {scene.get('narration','')}",
-        f"Ключевые подписи (key_points): {json.dumps(scene.get('key_points',[]), ensure_ascii=False)}",
+        f"Ключевые подписи (key_points): "
+        f"{json.dumps(scene.get('key_points',[]), ensure_ascii=False)}",
         f"Визуальная подсказка (visual_hint): {scene.get('visual_hint','')}",
+        f"ДОПУСТИМЫЕ SOURCE_REFS: {json.dumps(scene.get('source_refs', []), ensure_ascii=False)}",
+    ])
+
+    if sketch:
+        parts.append("")
+        parts.append("sketch (готовая схема — НЕ дублировать её объектами):")
+        parts.append(json.dumps(sketch, ensure_ascii=False, indent=2))
+
+    if peeps:
+        parts.append("")
+        parts.append("peeps (готовые персонажи — НЕ рисовать своих):")
+        parts.append(json.dumps(peeps, ensure_ascii=False, indent=2))
+
+    parts.extend([
         "",
         "УЖЕ ГОТОВЫЕ ПЛАНЫ ПРЕДЫДУЩИХ СЦЕН:",
-        json.dumps(completed_plans, ensure_ascii=False, indent=2) if completed_plans else "[]",
+        json.dumps(completed_plans, ensure_ascii=False, indent=2)
+        if completed_plans else "[]",
         "",
         "Верни JSON SceneCompositionPlan для текущей сцены. Только JSON.",
     ])

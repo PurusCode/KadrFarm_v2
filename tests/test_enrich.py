@@ -74,8 +74,8 @@ def test_is_official_false():
 
 
 def test_is_official_no_whitelist():
-    # нет domains — всё «официальное»
-    assert _is_official("https://anything.com/x", [])
+    # Без доверенного домена нельзя объявлять источник официальным.
+    assert not _is_official("https://anything.com/x", [])
 
 
 def test_enrich_no_ddg_returns_empty():

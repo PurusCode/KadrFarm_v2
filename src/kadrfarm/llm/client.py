@@ -40,16 +40,26 @@ class LLMClient:
             raise LLMError("empty choices in LLM response")
         return resp.choices[0].message.content or ""
 
-    def creative_json(self, messages: list[dict], provider: str | None = None) -> dict:
-        """Creative call: primary only, no fallback."""
+    def creative_json(self, messages, provider=None, model=None, json_mode=True):
         provider = provider or self.s.semantic_visual_planner_provider
         if provider != "primary":
-            log.warning("creative task requested non-primary provider %s; forcing primary", provider)
-        try:
-            raw = self._chat(self._primary, self.s.llm_primary_model, messages, True)
-            return json.loads(raw)
-        except Exception as exc:
-            raise LLMError(f"primary provider request failed; no provider fallback was attempted: {exc}") from exc
+            log.warning("forcing primary")
+        raw = self._chat(self._primary, model or self.s.llm_primary_model, messages, json_mode)
+        return json.loads(raw)
+
+    def claude_json(self, messages: list[dict]) -> dict:
+        """Claude через Anthropic-нативный протокол TeamoRouter."""
+        from anthropic import Anthropic
+        client = Anthropic(
+            base_url=self.s.anthropic_base_url,
+            api_key=self.s.anthropic_api_key,
+        )
+        r = client.messages.create(
+            model=self.s.llm_script_model,
+            max_tokens=4096,
+            messages=messages,
+        )
+        return json.loads(r.content[0].text)
 
     def technical_json(self, messages: list[dict]) -> dict:
         """Technical call: primary first, secondary fallback."""

@@ -8,6 +8,7 @@ from pathlib import Path
 from ..history.db import HistoryDB
 from ..llm.client import LLMClient
 from ..llm.schemas import Storyboard
+from ..numeric_evidence import contains_quantitative_claim
 from .enrich import enrich, format_enrich_context
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,8 @@ SYSTEM_PROMPT = """Ты — Script Writer в конвейере KadrFarm.
       "title": "Короткий заголовок сцены (2–5 слов)",
       "goal": "Что зритель поймёт",
       "archetype": "FULLSCREEN",
+      "visual_mode": "hero",
+      "source_refs": ["transcript"],
       "target_duration_ms": 12000,
       "narration": "Текст диктора Dima: 12–22 слова, живая речь. Без цифр, %, латиницы.",
       "key_points": ["2–3 подписи на экране, 2–5 слов, без цифр"],
@@ -231,7 +234,38 @@ SYSTEM_PROMPT = """Ты — Script Writer в конвейере KadrFarm.
     только если они есть в official sources ИЛИ в транскрипте.
     Если нет — не пиши.
 
-Проверь все 14 пунктов перед ответом.
+15. SOURCE_REFS. На уровне каждой сцены добавь source_refs.
+    Идентификаторы версий продукта (iOS 27.3, Windows 11, GPT-5.2) сами по
+    себе не считаются статистикой, но должны точно соответствовать исходнику.
+    Используй "transcript" только если утверждение прямо содержится
+    в исходном транскрипте. Для официальных фактов используй точный URL
+    из переданного блока официальных источников. Не создавай URL.
+    Если числовое утверждение не подтверждается источником — удали его.
+
+16. VISUAL_MODE. Для каждой сцены выбери ровно один режим:
+    "hero" | "flow" | "comparison" | "product_ui" | "chart" | "guide".
+    Это способ объяснения, а не перечень объектов. Не смешивай два главных
+    способа в одной сцене.
+
+17. SKETCH (механика/схемы). Если сцена лучше объясняется простой схемой,
+    добавь "sketch": {"layout":"flow|compare|stat",
+      "nodes":[{"id":"a","label":"iPhone"}],
+      "edges":[{"from":"a","to":"b","label":"данные"}]}.
+    Для flow предпочитай 3–5 узлов; допустимо 2–6, если это нужно для смысла.
+    Подпись узла — 1–3 коротких слова (желательно до 18 символов), подпись
+    стрелки — до 15 символов. Не пиши предложения внутри схемы: подробности
+    остаются в narration. Не теряй важные названия и причинно-следственный смысл.
+    Sketch — самостоятельная главная схема в широкой области кадра; не проси
+    Scene Director повторять узлы, подписи и стрелки нативными карточками.
+
+18. PEEPS (персонаж). Это необязательный локальный слой. Используй его
+    только когда персонаж помогает объяснить действие или реакцию.
+    Не добавляй людей в каждую сцену и не ставь персонажа поверх интерфейса.
+    Формат: "peeps": [{"id":"hero","seed":"KadrGuide","role":"guide",
+    "x":0.82,"y":0.68}]. Не используй unDraw, внешние фото или случайные
+    URL-иллюстрации; фон и вспомогательные объекты должны быть нативной графикой.
+
+Проверь все 17 пунктов перед ответом.
 """
 
 
@@ -338,11 +372,13 @@ def write_script(
 
     # Step 2 (Level 2): обогащение официальными источниками
     external_context: str | None = None
+    allowed_source_refs = {"transcript"}
     if enrich_enabled:
         try:
             log.info("script: enriching with official sources for %r", topic_ru)
             er = enrich(topic_ru, transcript_text)
             if not er.is_empty():
+                allowed_source_refs.update(f.url for f in er.facts)
                 external_context = format_enrich_context(er)
                 log.info(
                     "script: enrich ok — %d facts, domains=%s",
@@ -391,6 +427,38 @@ def write_script(
             if not isinstance(sc.get("key_points"), list):
                 sc["key_points"] = []
             sc.setdefault("visual_hint", "")
+            mode = str(sc.get("visual_mode") or "").strip().lower()
+            if mode not in {"hero", "flow", "comparison", "product_ui", "chart", "guide"}:
+                arch = str(sc.get("archetype") or "FULLSCREEN").upper()
+                mode = {"FULLSCREEN": "hero", "FLOW": "flow",
+                        "SPLIT": "comparison", "RADIAL": "guide"}.get(arch, "hero")
+            sc["visual_mode"] = mode
+            refs = sc.get("source_refs")
+            if not isinstance(refs, list):
+                refs = []
+            sc["source_refs"] = [str(ref) for ref in refs if str(ref) in allowed_source_refs]
+        # Do not silently accept quantitative narration without an evidence ID.
+        missing_evidence = []
+        for sc in data["scenes"]:
+            if not isinstance(sc, dict):
+                continue
+            numeric_fields = [str(sc.get("narration") or ""),
+                              " ".join(str(x) for x in sc.get("key_points", []) or []),
+                              str(sc.get("visual_hint") or "")]
+            if any(contains_quantitative_claim(value) for value in numeric_fields) and not sc.get("source_refs"):
+                missing_evidence.append(str(sc.get("scene_id", "?")))
+        if missing_evidence:
+            last_err = RuntimeError(
+                "numeric claims have no allowed source_refs in scenes: "
+                + ", ".join(missing_evidence)
+            )
+            log.warning("script attempt %d evidence validation: %s", attempt, last_err)
+            messages.append({"role": "assistant", "content": json.dumps(data, ensure_ascii=False)})
+            messages.append({"role": "user", "content":
+                f"{last_err}. Для фактов из транскрипта укажи source_refs: [\"transcript\"]. "
+                "Для официальных фактов используй только точные URL из переданного блока. "
+                "Либо убери неподтверждённое число. Верни полный JSON."})
+            continue
         try:
             storyboard = Storyboard.model_validate(data)
         except Exception as exc:

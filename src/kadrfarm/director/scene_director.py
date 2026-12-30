@@ -4,8 +4,16 @@ from pathlib import Path
 from pydantic import ValidationError
 from ..llm.client import LLMClient
 from ..llm.schemas import SceneCompositionPlan, Storyboard
+from ..numeric_evidence import contains_quantitative_claim
+from ..render.hybrid_layers import (
+    dedupe_sketch_flow_objects,
+    enforce_sketch_composition_budget,
+)
+from ..render.visual_layout import attach_layout_contract
+from ..render.composition_qa import resolve_sketch_conflicts
 from .prompts import SCENE_SYSTEM_PROMPT, build_scene_user_prompt
 from .critic import critique_scene, CriticResult, CRITIC_THRESHOLD, format_critic_feedback
+import re
 
 log = logging.getLogger(__name__)
 
@@ -72,22 +80,6 @@ def _coerce_object(obj):
                 new_h = w / 1.5
                 obj["height"] = round(new_h, 1)
                 obj["y"] = round(y + (h - new_h) / 2, 1)
-            elif ui_kind == "gauge":
-                # Семантика: gauge для «скорости/эффективности» → высокий value;
-                # для «ошибок/рисков» → низкий. LLM часто ставит 0.1 при
-                # narration «в десятки раз быстрее».
-                try:
-                    val = float(obj.get("value") if obj.get("value") is not None else 0.5)
-                    lbl = str(obj.get("label") or "").lower()
-                    HIGH_KW = ("скор", "быстр", "ускор", "эффективн", "мощн",
-                               "производительн", "покрыти", "точн")
-                    LOW_KW = ("ошибк", "потер", "риск", "задержк", "штраф", "сбо")
-                    if any(kw in lbl for kw in HIGH_KW) and val < 0.5:
-                        obj["value"] = 0.9
-                    elif any(kw in lbl for kw in LOW_KW) and val > 0.5:
-                        obj["value"] = 0.1
-                except (TypeError, ValueError):
-                    pass                
         except (TypeError, ValueError):
             pass
 
@@ -130,7 +122,7 @@ def _coerce_event(ev, event_index: int, shot_index: int) -> dict:
     return ev
 
 
-def _coerce_shot(shot, index: int) -> dict:
+def _coerce_shot(shot, index: int, allowed_source_refs: set[str] | None = None) -> dict:
     if not isinstance(shot, dict):
         return shot
     shot = dict(shot)
@@ -569,15 +561,66 @@ def _coerce_shot(shot, index: int) -> dict:
                     shot["narration_text"] = (o.get("content") or {}).get("text", "")
                     break
 
+    _strip_fabricated_numbers(shot, allowed_source_refs or set())
     return shot
 
+def _strip_fabricated_numbers(shot: dict, allowed_source_refs: set[str] | None = None) -> None:
+    """Remove unsupported quantitative encodings; never replace them with zero.
 
-def _coerce_llm_output(data: dict) -> dict:
+    Spoken narration containing an unrelated number is NOT evidence for every
+    gauge, progress bar or chart in the same shot. A visual data value needs an
+    explicit value_source_ref present in the storyboard scene's allow-list.
+    """
+    allowed = set(allowed_source_refs or ())
+    comp = shot.get("composition")
+    if not isinstance(comp, dict):
+        return
+    objs = comp.get("objects")
+    if not isinstance(objs, list):
+        return
+
+    for obj in objs:
+        if not isinstance(obj, dict) or obj.get("shape_type") != "ui":
+            continue
+        ui_kind = obj.get("ui_kind")
+        if ui_kind not in {"gauge", "progress", "stat_card", "chart_bars", "chart_line"}:
+            continue
+        source_ref = str(obj.get("value_source_ref") or "")
+        trusted = bool(source_ref and source_ref in allowed)
+        has_numeric_label = contains_quantitative_claim(
+            f"{obj.get('label') or ''} {obj.get('subtitle') or ''}"
+        )
+        if not trusted:
+            if obj.get("value") is not None:
+                log.warning(
+                    "numeric visual value removed: object=%s ui_kind=%s value=%r; "
+                    "value_source_ref is absent or not allowed",
+                    obj.get("object_id"), ui_kind, obj.get("value"),
+                )
+                obj.pop("value", None)
+            if obj.get("values") is not None:
+                log.warning(
+                    "numeric chart series removed: object=%s ui_kind=%s; "
+                    "value_source_ref is absent or not allowed",
+                    obj.get("object_id"), ui_kind,
+                )
+                obj.pop("values", None)
+            if has_numeric_label:
+                if contains_quantitative_claim(obj.get("label") or ""):
+                    obj["label"] = None
+                if contains_quantitative_claim(obj.get("subtitle") or ""):
+                    obj["subtitle"] = None
+
+
+def _coerce_llm_output(data: dict, allowed_source_refs: set[str] | None = None) -> dict:
     if not isinstance(data, dict):
         return data
     data = dict(data)
     if isinstance(data.get("shots"), list):
-        data["shots"] = [_coerce_shot(s, i) for i, s in enumerate(data["shots"])]
+        data["shots"] = [
+            _coerce_shot(s, i, allowed_source_refs)
+            for i, s in enumerate(data["shots"])
+        ]
     return data
 
 def _has_development_events(plan: SceneCompositionPlan) -> bool:
@@ -588,6 +631,54 @@ def _has_development_events(plan: SceneCompositionPlan) -> bool:
             if ev.action in development:
                 return True
     return False
+
+def _numeric_evidence_issues(plan: SceneCompositionPlan, scene) -> list[str]:
+    """Check that numeric text uses only evidence IDs declared by Script Writer."""
+    allowed = set(getattr(scene, "source_refs", []) or [])
+    issues: list[str] = []
+    for shot in plan.shots:
+        narration = str(getattr(shot, "narration_text", "") or "")
+        if contains_quantitative_claim(narration):
+            narration_refs = set(getattr(shot, "narration_source_refs", []) or [])
+            if not (narration_refs & allowed):
+                issues.append(
+                    f"numeric narration in shot {getattr(shot, 'shot_id', '?')} "
+                    "has no allowed narration_source_refs"
+                )
+            elif narration_refs - allowed:
+                issues.append(
+                    f"numeric narration in shot {getattr(shot, 'shot_id', '?')} "
+                    "cites undeclared source_refs"
+                )
+        for obj in shot.composition.objects:
+            if getattr(obj, "kind", None) == "text":
+                content = getattr(obj, "content", None)
+                text = str(getattr(content, "text", "") or "")
+                if contains_quantitative_claim(text):
+                    refs = set(getattr(content, "source_refs", []) or [])
+                    text_ref = getattr(content, "text_source_ref", None)
+                    if text_ref:
+                        refs.add(str(text_ref))
+                    if not (refs & allowed):
+                        issues.append(
+                            f"numeric text {getattr(obj, 'object_id', '?')} has no allowed source_ref"
+                        )
+                    elif refs - allowed:
+                        issues.append(
+                            f"numeric text {getattr(obj, 'object_id', '?')} cites undeclared source_refs"
+                        )
+            elif getattr(obj, "kind", None) == "shape":
+                value = getattr(obj, "value", None)
+                values = getattr(obj, "values", None)
+                if value is not None or values is not None:
+                    ref = getattr(obj, "value_source_ref", None)
+                    if ref not in allowed:
+                        issues.append(
+                            f"quantitative visual {getattr(obj, 'object_id', '?')} "
+                            "has no allowed value_source_ref"
+                        )
+    return issues
+
 
 def make_scene_plan(
     llm: LLMClient,
@@ -606,6 +697,13 @@ def make_scene_plan(
             storyboard.model_dump(mode="json"), scene_index, completed_dicts)},
     ]
     scene_id = storyboard.scenes[scene_index].scene_id
+    _sc = storyboard.scenes[scene_index]
+    log.info(
+        "scene %s: sketch=%s peeps=%s",
+        scene_id,
+        bool(getattr(_sc, "sketch", None)),
+        bool(getattr(_sc, "peeps", None)),
+    )    
     last_err: Exception | None = None
 
     validation_fails = 0
@@ -625,7 +723,8 @@ def make_scene_plan(
             except Exception:
                 pass
 
-        coerced = _coerce_llm_output(data)
+        allowed_source_refs = set(getattr(_sc, "source_refs", []) or [])
+        coerced = _coerce_llm_output(data, allowed_source_refs)
         try:
             plan = SceneCompositionPlan.model_validate(coerced)
         except ValidationError as exc:
@@ -648,6 +747,27 @@ def make_scene_plan(
                 "event_id/action/target_object_id/start_ms/duration_ms/params."})
             continue
 
+        evidence_issues = _numeric_evidence_issues(plan, _sc)
+        if evidence_issues:
+            last_err = SceneDirectorError("; ".join(evidence_issues))
+            validation_fails += 1
+            log.warning("scene %s: numeric evidence validation failed: %s", scene_id, last_err)
+            if validation_fails >= max_attempts:
+                if last_valid_plan is not None:
+                    return last_valid_plan
+                raise SceneDirectorError(
+                    f"scene plan rejected after {validation_fails} attempts: {last_err}"
+                )
+            messages.append({"role": "assistant", "content": json.dumps(data, ensure_ascii=False)})
+            messages.append({"role": "user", "content":
+                "Числовые утверждения не имеют допустимых источников: "
+                + "; ".join(evidence_issues)
+                + ". Удали неподтверждённые числа или используй только source_refs "
+                  "из текущей сцены. Для визуальных gauge/progress/chart укажи "
+                  "value_source_ref с точным ID из source_refs. Верни полный JSON."
+            })
+            continue
+
         if plan.continuity_ref and plan.continuity_ref.previous_scene_id:
             known = {p.scene_id for p in completed_plans}
             if plan.continuity_ref.previous_scene_id not in known:
@@ -664,6 +784,34 @@ def make_scene_plan(
                 messages.append({"role": "user", "content":
                     f"Ошибка continuity: {last_err}. Установи continuity_ref в null."})
                 continue
+
+        # Pass the same deterministic layout contract and style system to
+        # Critic and renderer. These fields are not left to free-form coordinates.
+        active_scene = storyboard.scenes[scene_index]
+        plan.style_bible = storyboard.style_bible
+        attach_layout_contract(
+            plan, active_scene,
+            sketch_active=bool(getattr(active_scene, "sketch", None)),
+            peeps_active=bool(getattr(active_scene, "peeps", None)),
+        )
+
+        # If Mermaid and native UI represent the same flow, choose one source.
+        removed_hybrid = dedupe_sketch_flow_objects(plan, active_scene)
+        if removed_hybrid:
+            log.info(
+                "scene %s: removed %d native objects duplicated by sketch layer",
+                scene_id, removed_hybrid,
+            )
+        removed_overlays = enforce_sketch_composition_budget(plan, active_scene)
+        if removed_overlays:
+            log.info(
+                "scene %s: FLOW sketch guard removed %d competing native objects",
+                scene_id, removed_overlays,
+            )
+        sketch_conflicts = resolve_sketch_conflicts(plan)
+        if sketch_conflicts:
+            log.info("scene %s: suppressed Mermaid due to competing native objects: %s",
+                     scene_id, ", ".join(sketch_conflicts))
 
         last_valid_plan = plan
 
