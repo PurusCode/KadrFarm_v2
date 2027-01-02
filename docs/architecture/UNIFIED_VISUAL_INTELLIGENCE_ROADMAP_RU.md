@@ -1,11 +1,12 @@
 # Unified Visual Intelligence — дорожная карта и журнал прогресса
 
-- **Версия:** 1.0
+- **Версия:** 1.1
 - **Дата начала ведения:** 2027-01-02
 - **Связанное ТЗ:** [`UNIFIED_VISUAL_INTELLIGENCE_SPEC_RU.md`](UNIFIED_VISUAL_INTELLIGENCE_SPEC_RU.md)
 - **Benchmark:** [`VISUAL_QUALITY_BENCHMARK_RU.md`](VISUAL_QUALITY_BENCHMARK_RU.md)
-- **Текущая фаза:** Phase 0 — Architecture Governance & Baseline
+- **Текущая фаза:** Phase 1 — Current Architecture Inventory & Contracts
 - **Общий статус:** `IN_PROGRESS`
+- **Последнее обновление:** 2027-01-02 — статический аудит локального состояния выполнен; characterization tests и migration ADR впереди
 
 > Это живой документ. Обновлять его при каждом принятом архитектурном патче, каждом benchmark-прогоне и каждом изменении критериев. Не удалять завершённые записи; добавлять дату, доказательство и коммит.
 
@@ -24,16 +25,19 @@
 | Поле | Значение |
 |---|---|
 | Repo | `PurusCode/KadrFarm_v2` |
-| Локальная рабочая ветка пользователя | `feature/sketch-infographic-foundation-v1` |
-| Исходный Git HEAD, проверенный на GitHub | `09d3ff92d25a8bc951765b94318b83e7f6376947` |
+| Рабочая ветка | `feature/sketch-infographic-foundation-v1` |
+| Git HEAD на момент аудита | `3e578943852c5000a536cbdddf547d5222547d5b` |
+| Синхронизация origin | Локальный HEAD совпадал с remote HEAD на момент создания audit bundle |
 | Активный LLM provider | TeamoRouter (TR), primary-only |
-| Модель генерации | По текущей локальной конфигурации пользователя; не менять в рамках UVI без согласования |
-| Модель Visual QA | `gemini-4-neon` по текущей локальной конфигурации пользователя |
+| Модель Visual QA | `gemini-4-neon` по текущей конфигурации пользователя |
 | Основной renderer | HyperFrames + GSAP |
 | Базовая графическая стратегия | Native-first: SVG/HTML/CSS/программная графика |
-| GPU | Не требуется для базового production path |
+| Runtime | Python 3.13.14; Pydantic 2.14.4; pytest 9.2.0; Node 24.14.1; FFmpeg 8.1.1 |
+| Снимок локального Git status | 24 tracked modified entries; 227 untracked paths |
 
-**Важная граница Git:** патчи v1.5.0.1 и v1.5.1.2 были установлены локально и прошли проверки пользователя, но исходная удалённая ветка на момент аудита всё ещё указывает на HEAD `09d3ff9...`. Впоследствии локально установленные изменения не считать частью удалённого Git-коммита, пока они отдельно не закоммичены/не отправлены. Документация должна сохранять это различие.
+**Граница Git и локальных изменений:** HEAD `3e578943...` закрепляет коммит документации. В локальном working tree при аудите оставались многочисленные изменения и неотслеживаемые файлы кода/тестов от предыдущих установок. Аудиторский отчёт описывает фактическое локальное состояние из bundle, а не только файлы Git tree. Эти локальные изменения не были автоматически включены в GitHub. Нельзя считать, что remote branch воспроизводит весь audited code snapshot, пока code changes не будут отдельно рассмотрены и согласованно опубликованы.
+
+**Защита рабочего дерева:** не выполнять `reset`, `clean`, `checkout`, широкое `git add .` или commit всех изменений. Для документации и будущих патчей использовать точный allowlist файлов. `.env` значения, секреты, `.venv`, media и databases не входили в audit bundle.
 
 ## 3. Снимок уже сделанного (до UVI)
 
@@ -56,35 +60,54 @@
 
 ### 3.3. Подтверждённые существующие модули
 
-`global_director.py`, `scene_director.py`, `prompts.py`, `schemas.py`, `visual_layout.py`, `composition_qa.py`, `visual_design_qa.py`, `visual_qa.py`, `hybrid_layers.py`, `hyperframes.py`, `pipeline.py`, `critic.py`, `text_fit.py`, `numeric_evidence.py`, `autopilot.py`.
+`global_director.py`, `scene_director.py`, `prompts.py`, `schemas.py`, `visual_grammar.py`, `visual_layout.py`, `composition_qa.py`, `visual_design_qa.py`, `visual_qa.py`, `visual_system.py`, `flow_diagram.py`, `hybrid_layers.py`, `mermaid_sketch.py`, `hyperframes.py`, `pipeline.py`, `critic.py`, `text_fit.py`, `numeric_evidence.py`, `autopilot.py`.
 
-Детальный аудит локальной версии этих модулей — задача Phase 1. Не считать, что GitHub HEAD содержит все локальные патчи.
+Роли, границы и ограничения этих модулей зафиксированы в `CURRENT_ARCHITECTURE_AUDIT_PHASE1_RU.md`. Не считать, что GitHub HEAD содержит все локальные code patches.
 
 ## 4. Фазы Unified Visual Intelligence
 
 ### Phase 0 — Architecture Governance & Baseline
-**Статус:** `[~] PARTIAL` — документы подготовлены, требуется добавить их в проект и закрепить на GitHub; закрытие фазы после проверки файлов в целевой ветке.
+**Статус:** `[x] DONE` — спецификация, roadmap, benchmark и правила сопровождения включены в локальный проект и опубликованы на GitHub.
 
 - `[x]` Сформулирована цель: универсальный visual intelligence, а не патчи под отдельные сцены.
-- `[x]` Зафиксированы архитектурные принципы и non-goals.
-- `[x]` Составлена начальная карта существующих модулей по проверенному исходному HEAD.
+- `[x]` Зафиксированы архитектурные принципы, non-goals и acceptance rules.
+- `[x]` Подготовлена исходная архитектурная карта по Git baseline.
 - `[x]` Определены 12 межтематических benchmark задач и метрики.
-- `[ ]` Документы включены в локальное дерево проекта пользователя.
-- `[ ]` Документы объединены с целевой GitHub-веткой.
-- `[ ]` Пользователь подтвердил размещение/видимость файлов в своём локальном checkout.
+- `[x]` Документы находятся в `docs/architecture/` локального проекта.
+- `[x]` Документы опубликованы в целевой GitHub-ветке.
+- `[x]` Удалённая ветка и четыре документа проверены чтением через GitHub.
+- `[x]` Пользователь подтвердил локальный коммит и push.
+
+**Доказательство:** commit `3e578943852c5000a536cbdddf547d5222547d5b` — `docs: add unified visual intelligence architecture`.
 
 **Выход фазы:** один утверждённый spec, одна дорожная карта, один benchmark и правило обновления этих документов каждым будущим патчем.
 
 ### Phase 1 — Current Architecture Inventory & Contracts
-**Статус:** `[ ] TODO`
+**Статус:** `[~] PARTIAL` — статический аудит текущего локального source snapshot выполнен; Phase 1 не закрывается до ADR и characterization/round-trip tests.
 
-- `[ ]` Сверить локальные файлы после v1.5.1.2 с удалённым исходным HEAD.
-- `[ ]` Составить фактическую call graph от Global Director до final MP4/Visual QA.
-- `[ ]` Зафиксировать все schema версии и поля Storyboard/SceneCompositionPlan/Shot/Object/SpeechAnchor.
-- `[ ]` Описать пути передачи `visual_mode`, archetype, layout contract, component specs и events.
-- `[ ]` Определить единые точки адаптации, не меняя production behaviour.
-- `[ ]` Подготовить ADR по миграции к Scene Graph.
-- `[ ]` Добавить characterization tests на текущие планы и сериализацию.
+**Выполнено:**
+
+- `[x]` Получен и проверен audit bundle от 2027-01-02 18:20:03 (+03:00), 91 файл проекта.
+- `[x]` Сверены ветка/HEAD и local working tree: branch `feature/sketch-infographic-foundation-v1`, HEAD `3e578943...`, 24 tracked modified files и 227 untracked paths.
+- `[x]` Разделены committed Git baseline и локальные незакоммиченные изменения; remote code не объявляется идентичным audited source.
+- `[x]` Составлена call graph от autopilot до final MP4/Visual QA.
+- `[x]` Инвентаризированы `Storyboard`, `StyleBible`, `StoryboardScene`, `SceneCompositionPlan`, `Shot`, `Composition`, object types, `Event`, `SpeechAnchor`, `ContinuityRef`.
+- `[x]` Составлена preliminary mapping table legacy contracts → `VideoIntent`/`SceneIntent`/`SceneGraph`/`DesignSystem`/`QualityReport`.
+- `[x]` Зафиксированы существующие strengths, ограничения и разрозненные точки регистрации компонентов.
+- `[x]` Зафиксированы риски по flat object list, закрытым mode/grammar enums, bbox geometry, разрозненному QA и sparse frame sampling.
+- `[x]` Подготовлен отчёт [`CURRENT_ARCHITECTURE_AUDIT_PHASE1_RU.md`](CURRENT_ARCHITECTURE_AUDIT_PHASE1_RU.md).
+
+**Осталось для закрытия Phase 1:**
+
+- `[ ]` Подготовить и утвердить ADR по версионированию/миграции Storyboard → VideoIntent/SceneIntent/SceneGraph.
+- `[ ]` Подготовить characterization fixtures из нескольких реально сохранённых планов/scene JSON разных поколений.
+- `[ ]` Добавить round-trip tests: legacy JSON → Pydantic → canonical/compat representation → serialization.
+- `[ ]` Проверить чтение старых `run.json`/scene-plan artifacts с отсутствующими новыми optional fields.
+- `[ ]` Зафиксировать точный interface graph и data ownership для Pipeline, Director, Renderer Adapter и QA adapters.
+- `[ ]` Подтвердить backward compatibility без изменения provider/model, `.env`, TTS и renderer.
+- `[ ]` Обновить отчёт/roadmap доказательствами и только после этого закрыть Phase 1.
+
+**Следующее действие:** ADR-UVI-005 и characterization test design. Не вводить SceneGraph в production path до утверждения migration/compatibility contract.
 
 ### Phase 2 — Intent Model & Open Strategy Registry
 **Статус:** `[ ] TODO`
@@ -150,9 +173,18 @@
 
 ## 5. Текущий ближайший рабочий этап
 
-**Следующее действие:** Phase 1 — аудит текущей локальной версии модулей после v1.5.1.2 и построение фактической карты данных/вызовов.
+**Текущая точка:** Phase 1 — статическая карта локальной архитектуры уже зафиксирована в `CURRENT_ARCHITECTURE_AUDIT_PHASE1_RU.md`.
 
-Нельзя сразу начинать писать универсальный Scene Graph на основании только удалённой старой копии. Сначала следует получить актуальные локальные исходники/архив проекта или безопасный диагностический пакет. Не просить пользователя присылать десятки файлов вручную: предпочтителен один архив исходников/диагностики без `.env`, секретов, `venv`, больших media-файлов и output.
+**Следующее действие:** ADR-UVI-005 — Additive Versioned Scene Model Migration. Нужно определить:
+- schema version policy;
+- canonical `VideoIntent`/`SceneIntent`/`SceneGraph` contract;
+- mapping old fields → target fields;
+- unknown/legacy field handling;
+- compatibility behavior for old persisted plans;
+- graph → legacy plan adapter and legacy plan → graph adapter;
+- migration acceptance tests and rollback boundary.
+
+После ADR подготовить characterization/round-trip tests и лишь потом переходить к Phase 2 implementation.
 
 ## 6. Decision Log
 
@@ -180,6 +212,13 @@
 - **Причина:** измеряем способность режиссёра выбирать способ объяснения, а не повторять шаблон.
 - **Статус:** принято.
 
+### ADR-UVI-005 — Additive Versioned Scene Model Migration
+- **Дата:** 2027-01-02
+- **Решение:** новую intent/scene graph model вводить additive и versioned; не менять сразу существующие wire schemas и renderer input.
+- **Причина:** текущие run/scene artifacts используют Storyboard и SceneCompositionPlan; нужно сохранить их чтение, воспроизводимость и текущий HyperFrames path.
+- **Предлагаемый переход:** legacy model → canonical optional graph → adapter → current SceneCompositionPlan/HyperFrames. Обратный adapter и golden fixtures используются для чтения/проверки старых артефактов.
+- **Статус:** архитектурное направление принято; точные поля/version policy требуют отдельного ADR review/acceptance.
+
 ## 7. Журнал работ
 
 ### 2027-01-02 — Baseline перед UVI
@@ -188,6 +227,15 @@
 - Выполнен реальный тест трёх сцен.
 - Выявлены нерешённые проблемы вложенной композиции, семантики пиктограмм и обработки намеренных пересечений.
 - Вывод: дальнейшее развитие должно происходить на уровне общих контрактов и многотематического benchmark.
+
+### 2027-01-02 18:20 (+03:00) — Phase 1 локальный статический аудит
+- Audit bundle: `KadrFarm_v2_UVI_Phase1_Audit_20270102_182003.zip`, integrity PASS.
+- Local branch/HEAD: `feature/sketch-infographic-foundation-v1` / `3e578943852c5000a536cbdddf547d5222547d5b`.
+- Snapshot: 91 project files; 24 tracked modified paths; 227 untracked paths.
+- Python source/test inventory: 47 source modules and 26 test modules in snapshot.
+- Call graph, data contract inventory, legacy-to-target mapping and integration gaps recorded in `CURRENT_ARCHITECTURE_AUDIT_PHASE1_RU.md`.
+- No full pytest or video generation was run as part of this static audit.
+- Phase status: remains PARTIAL until ADR-UVI-005 is finalized and characterization/round-trip tests are added.
 
 ### YYYY-MM-DD — Шаблон следующей записи
 - Requirement IDs:
